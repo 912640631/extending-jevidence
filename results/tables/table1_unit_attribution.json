@@ -1,0 +1,24 @@
+{
+  "title": "Table 1: Same-Backbone Unit-Level Attribution on Frozen GS1-9B",
+  "backbone": "GS1-9B",
+  "evaluation": {
+    "unit_pearson_split": "loo_test (349 common valid questions, 7 sources)",
+    "human_localization_split": "jevidence_eval (3,279 questions, target=label; 2,973 decision-correct subset)"
+  },
+  "rows": [
+    {"method": "Equal-weight C_A (Step 0)", "internal_id": "C_A_K8_step0", "supervision": "none (training-free)", "train_questions": 0, "unit_pearson": 0.5502, "loo_q": 0.7701, "hit@1_pct": 87.28, "recall@5_pct": 84.50, "auroc_pct": 92.41},
+    {"method": "Jevidence (J3)", "internal_id": "J3", "supervision": "auto_loo", "train_questions": 2000, "unit_pearson": 0.5028, "loo_q": 0.7151, "hit@1_pct": 82.92, "recall@5_pct": 83.13, "auroc_pct": 90.40},
+    {"method": "Decision Attention Only (C512)", "internal_id": "C512", "supervision": "auto_loo", "train_questions": 2000, "unit_pearson": 0.5610, "loo_q": 0.7665, "hit@1_pct": 86.52, "recall@5_pct": 77.41, "auroc_pct": 83.29},
+    {"method": "Rich Attention (C_A768, K=8)", "internal_id": "C_A_K8", "supervision": "auto_loo (step 120 via dev Q)", "train_questions": 2000, "unit_pearson": 0.5883, "loo_q": 0.7974, "hit@1_pct": 88.35, "recall@5_pct": 81.28, "auroc_pct": 86.61},
+    {"method": "Joint Attribution (JL-B raw)", "internal_id": "JL-B raw", "supervision": "auto_joint_teacher", "train_questions": 2000, "unit_pearson": 0.6321, "loo_q": 0.8441, "hit@1_pct": 89.08, "recall@5_pct": 81.03, "auroc_pct": 85.89}
+  ],
+  "reference_external": [
+    {"method": "Jeff-1.1-Qwen-4B (upstream official)", "hit@1_pct": 88.84, "recall@5_pct": 82.40, "auroc_pct": 89.01, "note": "Different backbone and 44,747-question upstream training pool"}
+  ],
+  "key_paired_diffs_ci95": {
+    "C_A_K8 - J3 (unit_pearson)": [0.0855, 0.0596, 0.1113],
+    "C_A_K8 - J3 (hit@1_pp)": [5.43, 4.18, 6.70],
+    "C_A_K8 - J3 (recall@5_pp)": [-1.85, -2.71, -0.97],
+    "C_A_K8 - J3 (auroc_pp)": [-3.79, -4.45, -3.11]
+  }
+}

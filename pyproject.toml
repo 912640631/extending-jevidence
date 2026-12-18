@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gs1-attribution"
+version = "0.1.0"
+description = "Extending Jevidence: From Unit-Level Decision Attribution to Span-Level Evidence Extraction on GS1-9B"
+readme = "README.md"
+license = {text = "Apache-2.0"}
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=2.0",
+    "torch>=2.5",
+]
+
+[project.optional-dependencies]
+gs1 = [
+    # Tested runtime versions matching GS1-9B checkpoint and upstream GS1 compiler:
+    "transformers==5.3.0",
+    "tokenizers==0.22.2",
+    "safetensors>=0.5",
+    "accelerate>=1.6",
+    "huggingface-hub>=0.30",
+    "pydantic>=2.8",
+]
+dev = [
+    "pytest>=8.0",
+]
+
+[project.scripts]
+gs1-attr = "attribution.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

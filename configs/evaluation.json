@@ -1,0 +1,27 @@
+{
+  "bootstrap": {
+    "n_boot": 5000,
+    "seed": 42,
+    "alpha": 0.05,
+    "source_key": "source",
+    "cluster_key": "document_id"
+  },
+  "behavior": {
+    "budget": 64,
+    "short_text_cap": "min(budget, max(1, floor(n_valid / 2)))",
+    "random_windows_per_doc": 4,
+    "random_seed": 121730,
+    "j_formula": "10.0 * (N - D) / c"
+  },
+  "unit_attribution": {
+    "min_units": 4,
+    "min_target_range": 1e-6,
+    "aggregation": "overlap-allocation",
+    "normalize": "sum"
+  },
+  "human_localization": {
+    "metrics": ["hit@1", "recall@5", "auroc"],
+    "main_target": "label",
+    "correct_subset_rule": "predicted == label"
+  }
+}

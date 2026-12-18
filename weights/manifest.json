@@ -1,0 +1,57 @@
+{
+  "schema_version": "1.0",
+  "backbone": "GS1-9B",
+  "template": "xml_decision",
+  "weights": [
+    {
+      "name": "jevidence_j3",
+      "file": "j3_two_block_k11.json",
+      "feature_mode": "two_block",
+      "feature_dim": 256,
+      "human_labels_used": false,
+      "optional": false
+    },
+    {
+      "name": "c512_loo",
+      "file": "c512_loo.json",
+      "feature_mode": "decision_c512",
+      "feature_dim": 512,
+      "human_labels_used": false,
+      "optional": false
+    },
+    {
+      "name": "rich_ca768_k8",
+      "file": "rich_ca768_k8.json",
+      "feature_mode": "rich_ca768",
+      "feature_dim": 768,
+      "human_labels_used": false,
+      "optional": false
+    },
+    {
+      "name": "jl_b_512",
+      "file": "jl_b_512.json",
+      "feature_mode": "decision_c512",
+      "feature_dim": 512,
+      "human_labels_used": false,
+      "optional": false
+    },
+    {
+      "name": "both_g_512_ref",
+      "file": "both_g_512_ref.json",
+      "feature_mode": "decision_c512",
+      "feature_dim": 512,
+      "human_labels_used": false,
+      "optional": false
+    }
+  ],
+  "optional_human_weights": [
+    {
+      "name": "hum_512",
+      "file": "optional_human/hum_512.json",
+      "feature_mode": "decision_c512",
+      "feature_dim": 512,
+      "human_labels_used": true,
+      "optional": true
+    }
+  ]
+}

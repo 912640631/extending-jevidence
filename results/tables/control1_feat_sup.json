@@ -1,0 +1,31 @@
+{
+  "title": "Controlled Experiment 1: Feature x Supervision 2x3 Ablation",
+  "protocol": {
+    "backbone": "GS1-9B",
+    "common_train": 996,
+    "excluded_candidate_mismatch": 4,
+    "common_dev": 100,
+    "loo_test_common": 349,
+    "human_eval": 3279,
+    "human_eval_correct": 2973,
+    "jl_seeds": [42, 43, 44],
+    "human_labels_used": false,
+    "valid_supervision": {"loo_unit_labels": 23027, "teacher_intervals": 32431, "single_spans": 24046, "boundary_endpoints": 13580}
+  },
+  "cells": [
+    {"supervision": "LOO", "feature": "two_block", "dim": 256, "unit_pearson": 0.5041, "loo_q": 0.7240, "hit@1_pct": 84.02, "recall@5_pct": 81.71, "auroc_pct": 88.63, "correct_hit@1_pct": 85.23, "correct_recall@5_pct": 81.90, "correct_auroc_pct": 88.91},
+    {"supervision": "LOO", "feature": "C512", "dim": 512, "unit_pearson": 0.5064, "loo_q": 0.7370, "hit@1_pct": 83.38, "recall@5_pct": 75.03, "auroc_pct": 81.52, "correct_hit@1_pct": 85.70, "correct_recall@5_pct": 76.32, "correct_auroc_pct": 82.89},
+    {"supervision": "LOO", "feature": "C_A768", "dim": 768, "unit_pearson": 0.5768, "loo_q": 0.8090, "hit@1_pct": 87.25, "recall@5_pct": 79.81, "auroc_pct": 85.85, "correct_hit@1_pct": 89.30, "correct_recall@5_pct": 81.23, "correct_auroc_pct": 87.24},
+    {"supervision": "JL", "feature": "two_block", "dim": 256, "unit_pearson": 0.5435, "loo_q": 0.7444, "hit@1_pct": 87.45, "recall@5_pct": 85.69, "auroc_pct": 92.93, "correct_hit@1_pct": 88.75, "correct_recall@5_pct": 85.86, "correct_auroc_pct": 93.16},
+    {"supervision": "JL", "feature": "C512", "dim": 512, "unit_pearson": 0.5819, "loo_q": 0.8030, "hit@1_pct": 86.71, "recall@5_pct": 80.60, "auroc_pct": 86.30, "correct_hit@1_pct": 88.88, "correct_recall@5_pct": 81.81, "correct_auroc_pct": 87.50},
+    {"supervision": "JL", "feature": "C_A768", "dim": 768, "unit_pearson": 0.5953, "loo_q": 0.8137, "hit@1_pct": 88.33, "recall@5_pct": 81.75, "auroc_pct": 87.17, "correct_hit@1_pct": 90.54, "correct_recall@5_pct": 83.00, "correct_auroc_pct": 88.40}
+  ],
+  "key_contrasts_ci95_seed42": {
+    "JL_two_block - LOO_two_block": {"pearson": [0.04, 0.03, 0.05], "hit@1_pp": [3.43, 2.58, 4.29], "recall@5_pp": [3.98, 3.42, 4.52], "auroc_pp": [4.30, 3.91, 4.69]},
+    "JL_C512 - LOO_C512": {"pearson": [0.08, 0.05, 0.10], "hit@1_pp": [3.33, 2.21, 4.45], "recall@5_pp": [5.57, 4.79, 6.34], "auroc_pp": [4.79, 4.18, 5.42]},
+    "JL_C_A768 - LOO_C_A768": {"pearson": [0.02, 0.01, 0.03], "hit@1_pp": [1.08, 0.40, 1.75], "recall@5_pp": [1.94, 1.45, 2.44], "auroc_pp": [1.31, 0.99, 1.65]},
+    "LOO_C_A768 - LOO_two_block": {"pearson": [0.07, 0.05, 0.10], "hit@1_pp": [3.23, 1.97, 4.54], "recall@5_pp": [-1.90, -2.77, -1.04], "auroc_pp": [-2.78, -3.47, -2.09]},
+    "JL_C_A768 - JL_two_block": {"pearson": [0.05, 0.03, 0.08], "hit@1_pp": [0.88, -0.13, 1.98], "recall@5_pp": [-3.94, -4.67, -3.21], "auroc_pp": [-5.76, -6.35, -5.19]},
+    "JL_C_A768 - JL_C512": {"pearson": [0.01, 0.01, 0.02], "hit@1_pp": [1.62, 1.19, 2.04], "recall@5_pp": [1.15, 0.89, 1.42], "auroc_pp": [0.86, 0.68, 1.05]}
+  }
+}

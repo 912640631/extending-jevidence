@@ -1,0 +1,23 @@
+{
+  "release_version": "0.1.0",
+  "generated_date": "2026-12-18",
+  "backbone": "GS1-9B (frozen, bf16, xml_decision template)",
+  "tables": {
+    "results/tables/table1_unit_attribution.json": {
+      "probe_manifests": ["weights/j3_two_block_k11.json", "weights/c512_loo.json", "weights/rich_ca768_k8.json", "weights/jl_b_512.json"],
+      "training_free_entry": "equal_weight_ca (Step 0, ones(768))",
+      "distinction": "J3/C512/C_A768 trained on 2,000 LOO questions; JL-B trained on 1,000 LOO + 500 ContractNLI + 500 Evidence Inference inputs. Use control1_feat_sup.json for strict apples-to-apples feature vs supervision ablation."
+    },
+    "results/tables/control1_feat_sup.json": {
+      "scope": "Strict controlled 2x3 ablation on identical 996 train / 100 dev / 349 loo_test / 3,279 human questions, identical predicted candidates and teacher responses."
+    },
+    "results/tables/table2_span_behavior.json": {
+      "probe_manifests": ["weights/j3_two_block_k11.json", "weights/rich_ca768_k8.json", "weights/jl_b_512.json", "weights/both_g_512_ref.json"],
+      "verification": "Token-to-unit overlap aggregation checked against unit outputs; Single64/Multi3 decoder verified 328/328 exact against historical R4 windows; independently replicated on replica_320."
+    },
+    "results/tables/table3_human_adaptation.json": {
+      "probe_manifests": ["weights/jl_b_512.json", "weights/optional_human/hum_512.json"],
+      "scope": "Optional human-supervised adaptation kept separate from pure-automatic decision attribution."
+    }
+  }
+}

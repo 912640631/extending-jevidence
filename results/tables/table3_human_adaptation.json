@@ -1,0 +1,11 @@
+{
+  "title": "Table 3: Optional Human Adaptation (JL+HUM@1.0) on Human-Evidence Excerpt Matching",
+  "human_labels_used": true,
+  "human_training_sources": ["contractnli", "evidence_inference", "multirc"],
+  "evaluation_split": "ContractNLI + Evidence Inference original test positives (n=2,341)",
+  "rows": [
+    {"method": "JL-B raw (Single64, pure auto)", "char_f1_pct": 52.9, "full_group_coverage_pct": 28.6},
+    {"method": "JL+HUM@1.0 (Single64, human-adapted)", "char_f1_pct": 56.6, "full_group_coverage_pct": 33.4}
+  ],
+  "note": "Evaluated separately from behavioral decision attribution tables. HUM is opt-in and improves in-domain human excerpt coverage."
+}

@@ -1,0 +1,18 @@
+{
+  "schema_version": "1.0",
+  "note": "No raw document texts are redistributed. Prepare local splits from upstream datasets using scripts/prepare_data.py.",
+  "splits": {
+    "loo_train_pearson": {"questions": 2000, "documents": 2000, "human_evidence_used": false, "purpose": "LOO linear probe training (J3, C512, C_A768)"},
+    "loo_dev_pearson": {"questions": 300, "documents": 287, "human_evidence_used": false, "purpose": "LOO dev-Q model & step selection"},
+    "loo_test": {"questions": 350, "common_valid": 349, "sources": 7, "human_evidence_used": false, "purpose": "Unit Pearson & Q attribution benchmark"},
+    "auto_train_loo_common": {"questions": 996, "excluded_mismatch": 4, "human_evidence_used": false, "purpose": "Controlled Exp 1 (feat_sup) common training set"},
+    "auto_dev_loo": {"questions": 100, "human_evidence_used": false, "purpose": "Controlled Exp 1 (feat_sup) common dev selection set"},
+    "jl_b_full_train": {"questions": 2000, "composition": {"loo": 1000, "contractnli_inputs": 500, "evidence_inference_inputs": 500}, "human_evidence_used": false, "purpose": "Auto joint teacher inputs for JL-B raw"},
+    "jevidence_eval": {"questions": 3279, "decision_correct": 2973, "sources": 7, "human_evidence_used": "evaluation_only", "purpose": "Human unit localization benchmark"},
+    "fresh_320": {"questions": 320, "documents": 320, "tasks": 8, "human_evidence_used": false, "purpose": "Controlled Exp 2 (score_decode) held-out behavior evaluation"},
+    "replica_320": {"questions": 320, "documents": 320, "tasks": 8, "human_evidence_used": false, "purpose": "Controlled Exp 2 independent replication batch"},
+    "r4_328": {"questions": 328, "documents": 328, "tasks": 9, "human_evidence_used": false, "purpose": "Historical R4 frozen behavior benchmark"},
+    "human_adaptation_train": {"sources": ["contractnli", "evidence_inference", "multirc"], "human_evidence_used": true, "purpose": "Optional HUM auxiliary linear weight training"},
+    "human_adaptation_test": {"questions": 2341, "sources": ["contractnli_test_pos", "evidence_inference_test_pos"], "human_evidence_used": "evaluation_only", "purpose": "Table 3 character F1 and full-group coverage evaluation"}
+  }
+}
