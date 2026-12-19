@@ -16,8 +16,8 @@ A core design principle of this release is to state transparently **what each ro
 ## 2. Backbone Portability vs. Weight Transfer
 
 Two distinct questions should not be conflated:
-1. **Method portability** (feature construction + automatic LOO/joint supervision + Single64/Multi3 decoding): applies to any transformer-like decision model exposing full-attention weights and candidate logits.
-2. **Direct weight transfer** (reusing the shipped `weights/*.json` vectors): strictly tied to **GS1-9B** (layers `3, 7, 11, 15, 19, 23, 27, 31`, 16 query heads, `xml_decision` template). Moving to another backbone requires re-running `generate_supervision.py` and `train_probe.py` (or starting from `equal_weight_ca`).
+1. **Method portability** (role-aligned rich attention + automatic LOO/joint supervision + Single64/Multi3 decoding): applies conceptually to any transformer-like decision model or multiple-choice LLM exposing full-attention weights, option spans, and candidate logits. That said, the feature extraction is especially natural and lightweight on **GS1-9B** because GS1 provides explicit role spans (`<state>`, `<question>`, `<option>`, `<|decide|>`), segmented bidirectionality across sibling options, and only 8 sparse full-attention layers; purely causal LLMs with dense full attention will differ in layer count and option-order asymmetry.
+2. **Direct weight transfer** (reusing the shipped `weights/*.json` vectors): strictly tied to **GS1-9B** (layers `3, 7, 11, 15, 19, 23, 27, 31`, 16 query heads, `xml_decision` template). Moving to another backbone requires re-running `generate_supervision.py`, `extract_features.py`, and `train_probe.py` (or testing an equal-weight baseline over the new backbone's heads).
 
 ## 3. Exact Claims We Support vs. Claims We Avoid
 

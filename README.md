@@ -26,6 +26,16 @@ Token / Unit Attribution Scores
 
 Built on [Jevidence](https://github.com/andrewncheng/jevidence) (`MIT`, `3f06928`) and [GS1](https://github.com/bigai-nlco/GS1) (`Apache-2.0`, `5fd6036`). See [`THIRD_PARTY.md`](THIRD_PARTY.md) for upstream attributions and differences from official Jeff checkpoints.
 
+### Why Rich Attention? (Motivated by GS1's Architecture)
+
+Our enriched attention features (`C512` → `C_A768`) are directly motivated by three architectural properties of **GS1-9B** rather than ad-hoc feature engineering:
+
+- **Role-delimited template & segmented bidirectionality**: GS1 compiles every request into explicit `<state>`, `<question>`, `<option>`, and terminal `<|decide|>` token spans. In full-attention layers, `<question>` reads `<state>`, sibling `<option>` blocks attend to `<state>` and to each other, and `<|decide|>` reads all preceding roles. Upstream Jevidence's `two_block` only inspects the last `K+1` positions near `<|decide|>`, leaving explicit question and option queries unused.
+- **8 sparse full-attention layers**: GS1-9B interleaves 3 causal Gated DeltaNet layers with 1 full-attention layer (`layers 3, 7, 11, 15, 19, 23, 27, 31`). These 8 full-attention layers are the sole global token-to-token channel through which decision roles query arbitrary `<state>` positions, making multi-role capture cheap (`8 × 16 = 128` heads per block).
+- **Mirroring GS1's native decision head in backbone attention**: GS1's top `CrossAttentionDecisionHead` compares candidate queries against state memory. Reading `[question_row, candidate_i_row, candidate_diff_i, decision_row]` (`C512`, 512-dim) from all 8 full-attention layers mirrors that comparative retrieval across depth while keeping fine-grained token alignment; concatenating `two_block(K=8)` yields `C_A768` (768-dim), preserving broad contextual ranking alongside sharp decision pivots.
+
+This role-aligned design is native to GS1, yet the underlying recipe—extracting `[question, candidate_i, candidate_diff, decision] + two_block`—transfers conceptually to any multiple-choice model exposing full-attention layers and option spans (subject to refitting on the new backbone's heads and attention mask).
+
 ---
 
 ## 1. Input Format & Verified GS1-9B Output (One Input, Three Granularities)
@@ -157,7 +167,7 @@ Evaluated on `loo_test` (349 valid questions) and `jevidence_eval` (3,279 questi
 | `joint_*` (`JL-B`, 512-dim) | Auto Joint Teacher (2k docs) | **0.6321** | **0.8441** | **89.08%** | 81.03% | 85.89% |
 
 **Two key nuances to read Table 1 accurately**:
-1. **Why train if `equal_weight_ca` already has the highest AUROC (`92.41%`)?** Untrained equal-weight attention excels at broad unit ranking at zero cost, but training markedly improves **causal decision faithfulness** (Unit Pearson `0.5502 → 0.6321`, Unit Q `0.7701 → 0.8441`, Hit@1 `87.28% → 89.08%`). As shown in [`docs/analysis/equal_weight_and_steps.md`](docs/analysis/equal_weight_and_steps.md), optimizing LOO deletion sharpens scores onto the single causal pivot unit at the expense of secondary supporting units. Moreover, `equal_weight_ca` is verified only on unit ranking, not span-level behavioral extraction.
+1. **Why train if `equal_weight_ca` already has the highest AUROC (`92.41%`)?** Because GS1's segmented bidirectionality and RL decision training already turn `<question>`, `<option>`, and `<|decide|>` attention into evidence-retrieval circuits, even an untrained equal-weight sum over all 768 channels excels at broad unit ranking at zero cost. Training, however, markedly improves **causal decision faithfulness** (Unit Pearson `0.5502 → 0.6321`, Unit Q `0.7701 → 0.8441`, Hit@1 `87.28% → 89.08%`). As shown in [`docs/analysis/equal_weight_and_steps.md`](docs/analysis/equal_weight_and_steps.md), optimizing LOO deletion sharpens scores onto the single causal pivot unit at the expense of secondary supporting units. Moreover, `equal_weight_ca` is verified only on unit ranking, not span-level behavioral extraction.
 2. **Controlled Feature × Supervision Ablation (996 common questions)**: Because `JL-B` above used a 2,000-doc multi-domain auto pool (1k LOO + 500 ContractNLI + 500 Evidence Inference inputs) while `J3`/`C_A768` used 2,000 LOO docs, we retrained all `2 × 3` cells on the **exact same 996 train / 100 dev questions, candidates, and teachers** ([`docs/analysis/controlled_ablation.md`](docs/analysis/controlled_ablation.md)). On that common subset, switching `LOO → Joint` significantly improves **all 4 metrics** across all 3 features (`Pearson +0.0185..+0.0755`, `Hit@1 +1.08..+3.43pp`, `Recall@5 +1.94..+5.57pp`, `AUROC +1.31..+4.79pp`, all 95% CIs exclude 0), with `Joint + C_A768` reaching `0.5953` Pearson / `88.33%` Hit@1 and `Joint + two_block` reaching `92.93%` AUROC.
 
 ### Table 2: Controlled Scoring × Decoding Span Attribution (Budget ≤ 64 Tokens)

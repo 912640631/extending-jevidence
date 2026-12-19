@@ -26,6 +26,16 @@ Token / 单元归因分数
 
 本项目基于 [Jevidence](https://github.com/andrewncheng/jevidence)（`MIT`，`3f06928`）与 [GS1](https://github.com/bigai-nlco/GS1)（`Apache-2.0`，`5fd6036`）。上游致谢及与官方 Jeff 权重的区别见 [`THIRD_PARTY.md`](THIRD_PARTY.md)。
 
+### 为什么构造富注意力？（源于 GS1 原生架构的启发）
+
+本项目的富注意力特征（`C512` → `C_A768`）并非凭空拼接，而是直接由 **GS1-9B** 的三项原生结构特征驱动：
+
+- **显式角色切分与分段双向注意力**：GS1 的 `xml_decision` 模板天然将输入划分为 `<state>`、`<question>`、`<option>` 与末尾 `<|decide|>` 四个明确区间；在全注意力层中，`<question>` 读取 `<state>`，同题各 `<option>` 同时读取 `<state>` 并互相比较，`<|decide|>` 汇总全部前置角色。上游 Jevidence 的 `two_block` 只读取末尾 `K+1` 个位置，未能显式利用 `<question>` 与各 `<option>` 查询段。
+- **8 层稀疏全注意力全局通道**：GS1-9B 采用 3 层因果 Gated DeltaNet + 1 层全注意力的混合架构，32 层中仅 8 层为全注意力（`3, 7, 11, 15, 19, 23, 27, 31`）。这 8 层是各决策角色全局回读 `<state>` 的唯一显式通道，采集开销很低（每组 `8 × 16 = 128` 维）。
+- **在主干全注意力中镜像 GS1 决策头**：GS1 顶部的 `CrossAttentionDecisionHead` 本身即通过问题与候选表示查询原文并做候选对比。我们在 8 层主干全注意力中直接抽取 `[question_row, candidate_i_row, candidate_diff_i, decision_row]`（`C512`，512 维），跨深度镜像这一对比检索机制并保留细粒度 token 对齐；再拼接 `two_block(K=8)` 得到 `C_A768`（768 维），兼顾决策支点锐度与广域排序。
+
+这一角色对齐设计天然契合 GS1，但思路本身并不局限于 GS1——任何暴露全注意力层和显式问题/候选区间的多选决策模型或 LLM 都可按同一配方构造特征（换骨干时需按其注意力层数与掩码重新拟合探针）。
+
 ---
 
 ## 1. 输入格式与 GS1-9B 实机输出（同一样例，三种粒度）
@@ -157,7 +167,7 @@ print(res.predicted_option, res.status, [(s.source, s.span, s.text) for s in res
 | `joint_*`（`JL-B`，512 维） | 自动联合教师（2k 题） | **0.6321** | **0.8441** | **89.08%** | 81.03% | 85.89% |
 
 **读懂表一的两个关键说明**：
-1. **既然免训 `equal_weight_ca` 的 AUROC（`92.41%`）最高，为什么还要训练？** 免训等权在零成本广域单元排序上非常强，但训练大幅提升了**因果决策忠实度**（Unit Pearson `0.5502 → 0.6321`、Unit Q `0.7701 → 0.8441`、Hit@1 `87.28% → 89.08%`）。训练轨迹分析（[`docs/analysis/equal_weight_and_steps.md`](docs/analysis/equal_weight_and_steps.md)）表明，继续优化 LOO 删除目标会把分数锐化到最核心的决策支点上、弱化次要支撑单元；此外免训等权目前只验证了单元排序，尚未验证窗口级行为提取。
+1. **既然免训 `equal_weight_ca` 的 AUROC（`92.41%`）最高，为什么还要训练？** 正因为 GS1 的分段双向注意力与决策强化学习在训练期就已经把 `<question>`、`<option>`、`<|decide|>` 对 `<state>` 的注意力路由训练成了证据检索通道，所以即使零拟合、等权聚合这 768 维角色注意力，也能在零成本下取得极强的广域单元排序。但训练大幅提升了**因果决策忠实度**（Unit Pearson `0.5502 → 0.6321`、Unit Q `0.7701 → 0.8441`、Hit@1 `87.28% → 89.08%`）。训练轨迹分析（[`docs/analysis/equal_weight_and_steps.md`](docs/analysis/equal_weight_and_steps.md)）表明，继续优化 LOO 删除目标会把分数锐化到最核心的决策支点上、弱化次要支撑单元；此外免训等权目前只验证了单元排序，尚未验证窗口级行为提取。
 2. **受控「特征 × 监督」消融（996 道共同题）**：由于表一中 `JL-B` 使用了 2,000 道多域自动输入池（1k LOO + 500 合同 + 500 医学）而 `J3`/`C_A768` 使用了 2,000 道 LOO 输入，我们在**完全相同的 996 道训练题 / 100 道开发题、同预测候选与同教师响应**上重训了全部 `2 × 3` 格（详表见 [`docs/analysis/controlled_ablation.md`](docs/analysis/controlled_ablation.md)）。结果表明：在全部 3 种特征上，`LOO → 联合监督` 使**四项指标全部显著提升**（`Pearson +0.0185～+0.0755`、`Hit@1 +1.08～+3.43pp`、`Recall@5 +1.94～+5.57pp`、`AUROC +1.31～+4.79pp`，95% 区间全不含 0）；共同 996 题上 `联合监督 + C_A768` 取得最高 Pearson（`0.5953`）与 Hit@1（`88.33%`），`联合监督 + two_block` 取得最高 AUROC（`92.93%`）。
 
 ### 表二　受控「打分 × 解码」原文片段归因（预算 ≤ 64 Token）

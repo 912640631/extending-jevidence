@@ -6,17 +6,24 @@ We introduce three orthogonal extensions over upstream Jevidence, plus one expli
 
 ## 1. Enriched Attention Features (`two_block` -> `C512` -> `C_A768`)
 
-Upstream Jevidence builds a 256-dim `two_block` vector from the `L=8` full-attention layers (`3, 7, 11, 15, 19, 23, 27, 31`) × `H=16` query heads of GS1-9B:
+### Architectural Motivation from GS1-9B
+GS1-9B combines three structural design choices that directly inspire our feature layout:
+1. **Role-delimited template & segmented bidirectionality (`xml_decision`)**: Every request is compiled into explicit `<state>`, `<question>`, `<option>`, and terminal `<|decide|>` spans. In full-attention layers, `<question>` attends to `<state>`, all sibling `<option>` segments attend to `<state>`, `<question>`, and one another, and `<|decide|>` attends to all preceding roles (while earlier roles cannot see `<|decide|>`).
+2. **Sparse global full-attention layers**: GS1-9B interleaves 3 causal Gated DeltaNet layers with 1 full-attention layer (`layers 3, 7, 11, 15, 19, 23, 27, 31`, `H=16` query heads each). These `L=8` layers are the only global token-to-token channel connecting decision roles to arbitrary `<state>` tokens.
+3. **Native `CrossAttentionDecisionHead`**: GS1's top decision head queries state memory with pooled question, decision, and candidate representations to compare options. Reading the four corresponding attention blocks across all 8 full-attention layers mirrors that comparative retrieval across depth while retaining token-level alignment and direct comparability with Jevidence's `two_block`.
+
+### Feature Construction
+Upstream Jevidence builds a 256-dim `two_block` vector from the `L=8` full-attention layers × `H=16` query heads of GS1-9B:
 - `A_T` (128-dim): attention from the decision position `T` to state keys.
 - `mean(A_{T-1..T-K})` (128-dim): mean attention from the `K` positions immediately preceding `T`.
 
 We construct **decision-centric attention (`C512`, 512-dim)** from the same single forward pass, conditioned on the model's predicted candidate `i`:
-1. `question_row` (128-dim): mean attention from question tokens to state keys.
-2. `candidate_row` (128-dim): mean attention from predicted candidate `i`'s tokens to state keys.
-3. `candidate_diff` (128-dim): `candidate_i - mean_{k != i}(candidate_k)`.
-4. `decision_row` (128-dim): attention from the decision token `T` to state keys.
+1. `question_row` (128-dim): mean attention from `<question>` tokens to `<state>` keys.
+2. `candidate_row` (128-dim): mean attention from predicted `<option_i>` tokens to `<state>` keys.
+3. `candidate_diff` (128-dim): `candidate_i - mean_{k != i}(candidate_k)` (isolating evidence favoring the chosen option over its alternatives).
+4. `decision_row` (128-dim): attention from the terminal `<|decide|>` token `T` to `<state>` keys.
 
-Concatenating `C512` with `two_block(K=8)` gives **Rich Attention (`C_A768`, 768-dim)**. Even **without any training** (Step-0 equal-weight sum `ones(768)`), `C_A768` already outperforms the trained `J3` baseline on every unit metric (`0.5502` Unit Pearson, `87.28%` Hit@1, `84.50%` Recall@5, `92.41%` AUROC).
+Concatenating `C512` with `two_block(K=8)` gives **Rich Attention (`C_A768`, 768-dim)**. Because GS1's segmented bidirectionality and decision training already align these role queries with evidence retrieval, even **without any training** (Step-0 equal-weight sum `ones(768)`), `C_A768` already outperforms the trained `J3` baseline on every unit metric (`0.5502` Unit Pearson, `87.28%` Hit@1, `84.50%` Recall@5, `92.41%` AUROC).
 
 ## 2. Automatic Joint Supervision (`LOO` -> `JL`)
 
