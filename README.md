@@ -12,10 +12,10 @@ Input (state, question, options)
                                                                    └── multi3  (≤ 3 distributed segments, ≤ 64 tokens)
 ```
 
-**Key Takeaways**:
-- **GS1-motivated rich attention works even with zero training**: Reading role-aligned full attention (`<question>`, `<option_i>`, candidate diff, `<|decide|>`) + `two_block` beats the trained `J3` baseline on every unit metric **without any training** (`0.5502` Pearson, `92.41%` AUROC).
-- **Automatic joint supervision (`JL-B`) is the largest training gain**: Across a strict 996-question controlled ablation, switching from unit LOO to automatic deletion/retention joint supervision improves all four unit metrics across all feature sets (95% CIs exclude 0).
-- **Multi-segment decoding (`Multi3`) adds independent behavioral gain**: Across 640 held-out documents (two 320-doc batches, 8 tasks), `Multi3 − Single64` adds `+3.1` to `+6.8 ΔJ` for every frozen probe, while exposing a real trade-off with contiguous human citation (addressed separately by opt-in `human_adaptation`).
+**What This Repository Adds**:
+1. **Stronger decision attribution**: Enriches near-decision attention with GS1's role-aligned full attention (`<question>`, `<option_i>`, candidate diff, `<|decide|>`)—beating the trained `J3` baseline **even with zero training** (`0.5502` Pearson, `92.41%` AUROC)—and extends unit LOO to automatic deletion/retention joint supervision (significant gains on all 4 metrics across all features in a 996-question controlled ablation).
+2. **Span-level original-text extraction**: Moves beyond pre-segmented unit ranking to token-level scoring and budgeted decoding (`Single64` / `Multi3`) mapped to exact character offsets in `state`; across 640 held-out documents (8 tasks), `Multi3` adds `+3.1` to `+6.8 ΔJ` over `Single64` for every frozen probe.
+3. **Clear separation of automatic generalization vs. human adaptation**: All training-free and automatic routes use zero human evidence labels and generalize cleanly across tasks; product-oriented contiguous citation (`human_adaptation`) is physically isolated and opt-in.
 
 ---
 
