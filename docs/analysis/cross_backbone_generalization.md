@@ -70,6 +70,21 @@ All three adapters passed Stage 0 verification (`max_capture_prob_diff == 0.0`, 
 - On **`karpo-decision-12B`** (Gemma 4 bidirectional), `C_A768` improves Pearson (`+0.0113`) and Hit@1 (`+3.05pp`) over `J3` with the familiar Top-1 vs. broad-AUROC trade-off (`-3.41pp` AUROC).
 - On **`pplx-decider-flash-v1.3`** (Qwen3.5 4B non-causal), training-free `equal_weight_ca` already reaches `0.7272` Pearson / `89.17%` Hit@1 / `94.35%` AUROC; under LOO fitting, `C512` alone trails `J3` (`80.85%` vs `86.61%` Hit@1) due to a noisy `question_row` block (`drop_question_row` raises Hit@1 to `86.92%`), and concatenating `two_block` (`C_A768`) recovers Hit@1 (`87.01%`).
 
+### 2.2 Backbone Family Contrast: Qwen3.5 (`Linear + Full`) vs. Gemma 4 (`Sliding + Full`)
+
+Comparing training-free vs. automatically fitted probes across all four tested models highlights a clear architectural contrast between the three Qwen3.5 backbones and the Gemma 4 backbone:
+
+| Backbone | Base Family & Hybrid Layers | Untrained `eq_tb` Hit@1 | Untrained `eq_ca` Hit@1 / AUROC | Trained `C_A768` / `JL` Hit@1 | `fresh_320` Multi3 `J` (`eq_ca` → best `JL`) |
+|---|---|---:|---:|---:|---:|
+| `GS1-9B` | Qwen3.5 9B (`24 linear + 8 full`) | — | **87.28%** / 92.41% | 88.35% / **89.08%** *(2k)* | — → 11.98 |
+| `StartLux-Decision-v1-9B` | Qwen3.5 9B (`24 linear + 8 full`) | 86.31% | **88.66%** / 93.31% | 89.39% / 89.39% | 5.60 → **7.51** |
+| `pplx-decider-flash-v1.3` | Qwen3.5 4B (`24 linear + 8 full`) | 85.97% | **89.17%** / 94.35% | 87.01% / **91.70%** *(JL768)* | 6.60 → **8.52** |
+| `karpo-decision-12B` | Gemma 4 12B (`40 sliding + 8 full`) | **46.45%** | **66.54%** / 88.15% | **86.34%** / **88.62%** | 7.07 → **11.16** |
+
+- **Qwen3.5 (`24 linear + 8 full`) shows consistent zero-training alignment**: Across 9B and 4B scales, segmented-bidirectional / pure-causal / global non-causal masks, and three distinct readout heads, equal-weight summation of the 8 full-attention layers (`equal_weight_ca`) already achieves `87.3%–89.2%` Hit@1 (`92.4%–94.4%` AUROC) and surpasses trained `J3`.
+- **Gemma 4 (`40 sliding + 8 full`, `karpo-12B`) requires learned head/block reweighting**: Untrained `equal_weight_ca` drops to `66.54%` Hit@1 (still `+20.09pp` above untrained `equal_weight_tb` at `46.45%`) and trails trained `J3` on both unit localization and `fresh_320` Multi3 (`J = 7.07` vs `8.35`). However, 1k zero-human-label fitting closes the entire gap (`86.34%` `C_A768` / `88.62%` `JL` Hit@1; `fresh_320` Multi3 `J = 11.00–11.16`), and the `C512` diagnostics above show stark role asymmetry (`decision_row` alone is only `39.10%` Hit@1 vs. `74.90%` for `candidate_row`, with high L2 norms and near-50/50 weight signs across heads).
+- **Methodological boundary**: Because only one Gemma 4 decision model was evaluated (simultaneously changing base family, sliding-window vs. linear-attention hybrid layout, template, and training recipe), we report this as an observed routing difference across heterogeneous backbone families rather than attributing it to a single isolated variable. Practically, it explains **why lightweight automatic fitting remains essential** even when training-free `equal_weight_ca` looks near-ceiling on Qwen3.5 backbones.
+
 ## 3. H2 & H3: Controlled Scoring × Decoding Span Attribution (`B = 64`)
 
 ### 3.1 Batch A (`fresh_320`) Behavioral `J ↑` Summary

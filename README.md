@@ -112,8 +112,9 @@ print(res.predicted_option, res.status, [(s.source, s.span, s.text) for s in res
 <details>
 <summary><b>Why train if equal-weight has 92.41% AUROC? + Controlled 996-Question Ablation</b></summary>
 
-1. **Broad ranking vs. causal pivot**: GS1's native role attention gives `equal_weight_ca` strong broad AUROC (`92.41%`), while LOO/Joint training sharpens scores onto the single causal pivot unit (raising Pearson from `0.5502 → 0.6321` at the cost of secondary-unit recall). Equal-weight is also only verified on unit ranking, not span behavior.
+1. **Broad ranking vs. causal pivot**: GS1's native role attention gives `equal_weight_ca` strong broad AUROC (`92.41%`), while LOO/Joint training sharpens scores onto the single causal pivot unit (raising Pearson from `0.5502 → 0.6321` at the cost of secondary-unit recall). Equal-weight is also only verified on unit ranking on `GS1-9B`, not span behavior.
 2. **Strict Feature × Supervision Ablation (996 identical train / 100 dev questions, same candidates & teachers)**: Because Table 1's `JL-B` used a 2,000-doc multi-domain auto pool while `J3`/`C_A768` used 2,000 LOO docs, we retrained all `2 × 3` cells on the exact same 996 questions. Switching `LOO → Joint` improves **all 4 metrics** on all 3 features (`Pearson +0.0185..+0.0755`, `Hit@1 +1.08..+3.43pp`, `Recall@5 +1.94..+5.57pp`, `AUROC +1.31..+4.79pp`, all 95% CIs exclude 0), with `Joint + C_A768` reaching `0.5953` Pearson and `Joint + two_block` reaching `92.93%` AUROC. Full table in [`docs/analysis/controlled_ablation.md`](docs/analysis/controlled_ablation.md).
+3. **Cross-backbone reliability**: Training-free equal-weight strength holds across all three Qwen3.5 backbones (`87.3%–89.2%` Hit@1) but drops sharply to `66.5%` on Gemma 4 (`karpo-decision-12B`), where 1k automatic fitting recovers `88.6%` Hit@1 and lifts Multi3 `J` from `7.07` to `11.16` (see Table 4).
 
 </details>
 
@@ -160,15 +161,17 @@ ContractNLI + Evidence Inference original test positives (`n = 2,341`; `HUM` tra
 
 To test **method portability** (refitting lightweight probes with zero human labels and `c_scale` margin calibration—no cross-backbone weight transfer), we ran the full pipeline on three models outside `GS1-9B` (reference adapters in [`examples/cross_backbone_adapters/`](examples/cross_backbone_adapters/); cross-backbone probe weights are not redistributed):
 
-| Backbone (Architecture & Mask) | Unit `C_A768` vs `J3` (ΔPearson / ΔHit@1) | `fresh_320` `J`: `J3` / `C_A768` / `JL` (M3) | `replica_320` `J`: `J3` / `C_A768` / `JL` (M3) | `Multi3 − Single64` (`JL` ΔJ, A / B) |
-|---|---|---|---|---|
-| **`karpo-decision-12B`** *(Gemma 4 12B, 40 sliding + 8 full, bidirectional)* | **+0.0113** / **+3.05pp** | 8.35 / 8.46 / **11.00** *(11.16\*)* | 8.43 / 10.06 / **12.03** *(13.12\*)* | **+3.78** / **+4.42** |
-| **`StartLux-Decision-v1-9B`** *(Qwen3.5 9B, pure causal)* | **+0.1315** / **+8.11pp** | 4.36 / 7.20 / **7.00** *(7.51\*)* | 5.31 / 7.59 / **8.67** *(7.96\*)* | **+3.32** / **+4.11** |
-| **`pplx-decider-flash-v1.3`** *(Qwen3.5 4B, global non-causal)* | -0.0081 / +0.40pp *(eq_ca 89.2%)* | 5.33 / 7.29 / **7.89** *(8.52\*)* | 5.93 / 8.95 / **10.21** *(10.44\*)* | **+3.21** / **+4.67** |
+| Backbone (Architecture & Mask) | Training-Free `eq_ca` Hit@1 | Unit `C_A768` vs `J3` (ΔPearson / ΔHit@1) | `fresh_320` `J`: `J3` / `C_A768` / `JL` (M3) | `replica_320` `J`: `J3` / `C_A768` / `JL` (M3) | `Multi3 − Single64` (`JL` ΔJ, A / B) |
+|---|---:|---|---|---|---|
+| **`karpo-decision-12B`** *(Gemma 4 12B, 40 sliding + 8 full, bidirectional)* | **66.5%** *(JL 88.6%)* | **+0.0113** / **+3.05pp** | 8.35 / 8.46 / **11.00** *(11.16\*)* | 8.43 / 10.06 / **12.03** *(13.12\*)* | **+3.78** / **+4.42** |
+| **`StartLux-Decision-v1-9B`** *(Qwen3.5 9B, pure causal)* | **88.7%** *(JL 89.4%)* | **+0.1315** / **+8.11pp** | 4.36 / 7.20 / **7.00** *(7.51\*)* | 5.31 / 7.59 / **8.67** *(7.96\*)* | **+3.32** / **+4.11** |
+| **`pplx-decider-flash-v1.3`** *(Qwen3.5 4B, global non-causal)* | **89.2%** *(JL 90.7%)* | -0.0081 / +0.40pp | 5.33 / 7.29 / **7.89** *(8.52\*)* | 5.93 / 8.95 / **10.21** *(10.44\*)* | **+3.21** / **+4.67** |
 
 *\*Values in parentheses show `C_A768 + JL` (Multi3). Raw `J` scales depend on each model's temperature/`c_scale` and are compared strictly within each backbone.*
 
 **Takeaway**: `Multi3` improves behavioral `J` over `Single64` in **18/18** cells (3 models × 2 batches × 3 probes, all 95% CIs exclude 0), and `JL` beats `J3` in **6/6** model-batch cells (`+2.56` to `+4.28 ΔJ`). Complete unit, block-diagnostic, and CI tables are in [`docs/analysis/cross_backbone_generalization.md`](docs/analysis/cross_backbone_generalization.md).
+
+**Backbone Family Contrast (Qwen3.5 vs. Gemma 4) & Why Automatic Fitting Matters**: Across all three Qwen3.5 (`24 linear + 8 full`) backbones (`GS1-9B`, `StartLux-9B`, `pplx-4B`), training-free `equal_weight_ca` works strongly out of the box (`87.3%–89.2%` Hit@1, `92.4%–94.4%` AUROC) regardless of scale, mask, or readout head. By contrast, on Gemma 4 (`40 sliding + 8 full`, `karpo-decision-12B`), training-free `equal_weight_ca` drops to `66.5%` Hit@1 (still `+20.1pp` over training-free `two_block` at `46.5%`). Crucially, the attribution signal is not absent—fitting a 1k zero-human-label linear probe immediately closes the gap to `86.3%` (`C_A768`) / `88.6%` (`JL`) Hit@1 and lifts `fresh_320` Multi3 `J` from `7.07` (training-free) to `11.00–11.16`. Block diagnostics indicate stronger head/role heterogeneity and sign cancellation across `karpo-12B`'s 8 global layers than in Qwen3.5's sparse full-attention layers (observed on a single Gemma 4 decision model alongside its sliding-window hybrid layout and training recipe, so we avoid single-variable causal attribution). Practically, **training-free `equal_weight_ca` is a strong zero-cost starting point on Qwen3.5-family backbones, whereas lightweight automatic fitting (`LOO` / `JL`) is essential for reliable generalization to heterogeneous backbone families.**
 
 ### Table 5: System-Level Comparison vs. Native Supervised `locate-span` (`pplx-decider-flash-v1.3`)
 
