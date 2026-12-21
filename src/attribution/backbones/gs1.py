@@ -16,23 +16,10 @@ from ..data.spans import TokenMapping
 from ..features.decision import assemble_decision_features
 from ..features.two_block import A_POSITIONS, FULL_LAYERS, HEADS_PER_LAYER, TOTAL_HEADS
 
-ROW_CHUNK = 48
 MASK_FLOOR = -1e30
 
-
-@dataclass
-class ForwardCapture:
-    predicted: int
-    predicted_prompt: int
-    candidate_order: list[int]
-    option_keys: list[str]
-    logits: np.ndarray
-    p_final: np.ndarray
-    mapping: TokenMapping
-    a_tokens: np.ndarray  # [16, T_mem, 128] float32
-    c_tokens: np.ndarray  # [T_mem, 512] float32
-    a_unit: np.ndarray | None = None
-    c_unit: np.ndarray | None = None
+from .base import ForwardCapture
+from .capture_utils import ROW_CHUNK, group_memory as _group_memory, probs_rows as _probs_rows
 
 
 class _CaptureState:
@@ -59,31 +46,6 @@ class _CaptureState:
         cls.q_positions = []
         cls.c_positions = []
         cls.d_positions = []
-
-
-def _probs_rows(q, k, rows, allowed_mask, scaling):
-    if not rows:
-        return None
-    pos = torch.as_tensor(rows, dtype=torch.long, device=q.device)
-    qs = q[:, pos, :]
-    logits = torch.einsum("hnd,htd->hnt", qs, k) * scaling
-    allowed = allowed_mask[pos, :]
-    logits = logits.masked_fill(~allowed[None], float("-inf"))
-    return torch.softmax(logits, dim=-1, dtype=torch.float32)
-
-
-def _group_memory(q, k, rows, allowed_mask, scaling, mem_start, mem_end):
-    h = q.shape[0]
-    t_mem = int(mem_end - mem_start)
-    if not rows:
-        return torch.zeros(h, t_mem, dtype=torch.float32, device=q.device)
-    acc = None
-    for begin in range(0, len(rows), ROW_CHUNK):
-        chunk = rows[begin : begin + ROW_CHUNK]
-        probs = _probs_rows(q, k, chunk, allowed_mask, scaling)
-        memory = probs[..., mem_start:mem_end].sum(dim=1)
-        acc = memory if acc is None else acc + memory
-    return acc / float(len(rows))
 
 
 def _capture_full_layer(layer_idx, attn, hidden_states, position_embeddings, attention_mask):
@@ -163,6 +125,7 @@ class GS1Backbone:
         self.model.eval()
         self.compiler = self.model.decision_compiler()
         self.full_layers = self._install_capture()
+        self.total_heads = int(len(self.full_layers) * HEADS_PER_LAYER)
 
     def _install_capture(self) -> tuple[int, ...]:
         text = self.model.language_model
@@ -235,6 +198,7 @@ class GS1Backbone:
         request: AttributionRequest | dict[str, Any],
         *,
         units: Sequence[tuple[int, int]] | None = None,
+        with_units: bool = False,
     ) -> ForwardCapture:
         from gs1.model.compiler import branch_logits
         from gs1.model.evidence.mapping import state_mapping_from_compiled
@@ -253,7 +217,14 @@ class GS1Backbone:
         mem_start = int(branch.state_evidence_start)
         mem_end = state_len
 
-        eff_units = tuple((int(a), int(b)) for a, b in (units if units is not None else (req.units or ())))
+        from ..data.schema import default_line_units
+        if units is not None:
+            raw_units = units
+        elif with_units:
+            raw_units = req.units if req.units is not None else default_line_units(req.state)
+        else:
+            raw_units = req.units or ()
+        eff_units = tuple((int(a), int(b)) for a, b in raw_units)
         _CaptureState.reset()
         _CaptureState.active = True
         _CaptureState.mapping = state_mapping
@@ -363,3 +334,12 @@ class GS1Backbone:
             "predicted_prompt": pred_prompt,
             "predicted": int(cand_order[pred_prompt]),
         }
+
+    @torch.no_grad()
+    def predict_logits(
+        self,
+        request: AttributionRequest | dict[str, Any],
+        *,
+        state_override: str | None = None,
+    ) -> dict[str, Any]:
+        return self.forward_logits(request, state_override=state_override)

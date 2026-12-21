@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Extract frozen GS1-9B attention features and pair them with automatic supervision into an NPZ bundle.
+"""Extract frozen backbone attention features and pair them with automatic supervision into an NPZ bundle.
 
 Bridges ``scripts/generate_supervision.py`` and ``scripts/train_probe.py``:
 runs ONE full-input forward per input record, checks candidate alignment with
@@ -11,7 +11,7 @@ import argparse
 import json
 from pathlib import Path
 
-from attribution.backbones.gs1 import GS1Backbone
+from attribution.backbones.base import load_backbone
 from attribution.data.splits import load_jsonl
 from attribution.supervision.bundles import build_joint_bundle, build_loo_bundle, save_bundle
 
@@ -24,7 +24,12 @@ def main() -> int:
     ap.add_argument("--feature-mode", choices=["two_block", "decision_c512", "rich_ca768"], default="rich_ca768")
     ap.add_argument("--two-block-k", type=int, default=None)
     ap.add_argument("--output", type=Path, required=True, help="Output .npz bundle path.")
-    ap.add_argument("--model-dir", type=Path, default=None, help="Path to GS1-9B checkpoint (or ATTR_MODEL_DIR).")
+    ap.add_argument(
+        "--backbone",
+        default="gs1",
+        help="Backbone spec: 'gs1' (default) or 'module.path:ClassName'.",
+    )
+    ap.add_argument("--model-dir", type=Path, default=None, help="Path to backbone checkpoint (or ATTR_MODEL_DIR).")
     ap.add_argument("--device", default="cuda:0")
     ap.add_argument("--limit", type=int, default=0)
     args = ap.parse_args()
@@ -34,7 +39,7 @@ def main() -> int:
         records = records[: args.limit]
     sup_rows = load_jsonl(args.supervision)
 
-    backbone = GS1Backbone(model_dir=args.model_dir, device=args.device)
+    backbone = load_backbone(args.backbone, model_dir=args.model_dir, device=args.device)
     if args.mode == "loo":
         bundle = build_loo_bundle(
             backbone,

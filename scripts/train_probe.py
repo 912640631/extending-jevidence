@@ -38,6 +38,8 @@ def main() -> int:
     ap.add_argument("--feature-mode", choices=["two_block", "decision_c512", "rich_ca768"], default="rich_ca768")
     ap.add_argument("--two-block-k", type=int, default=None)
     ap.add_argument("--name", default="custom_probe")
+    ap.add_argument("--backbone", default="GS1-9B", help="Backbone identifier recorded in the exported manifest.")
+    ap.add_argument("--template", default="xml_decision", help="Prompt template identifier recorded in the manifest.")
     ap.add_argument("--output", type=Path, required=True, help="Output JSON weight manifest path.")
     ap.add_argument("--steps", type=int, default=520)
     ap.add_argument("--epochs", type=int, default=4)
@@ -60,7 +62,13 @@ def main() -> int:
             lr=0.05 if args.lr is None else args.lr,
             seed=args.seed,
         )
-        save_probe_manifest(args.output, res.probe, extra={"fit_history": res.history})
+        save_probe_manifest(
+            args.output,
+            res.probe,
+            backbone=args.backbone,
+            template=args.template,
+            extra={"fit_history": res.history},
+        )
         print(json.dumps({"name": args.name, "mode": "loo", "best_step": res.best_step, "best_dev_q": res.best_dev_q}))
     else:
         tr_items = _load_joint_npz(args.train)
@@ -75,7 +83,13 @@ def main() -> int:
             lr=5e-3 if args.lr is None else args.lr,
             seed=args.seed,
         )
-        save_probe_manifest(args.output, res.probe, extra={"train_history": res.history})
+        save_probe_manifest(
+            args.output,
+            res.probe,
+            backbone=args.backbone,
+            template=args.template,
+            extra={"train_history": res.history},
+        )
         print(json.dumps({"name": args.name, "mode": "joint", "best_epoch": res.best_epoch, "best_dev_s": res.best_dev_s}))
     return 0
 

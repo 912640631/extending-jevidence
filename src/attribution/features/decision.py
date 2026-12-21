@@ -1,4 +1,4 @@
-"""Decision-centric 4-block attention features C512 (512-dim)."""
+"""Decision-centric 4-block attention features (4 * H_total dims)."""
 from __future__ import annotations
 
 import numpy as np
@@ -6,7 +6,7 @@ import numpy as np
 from .two_block import TOTAL_HEADS
 
 DECISION_COMPONENTS = ("question_row", "candidate_row", "candidate_diff", "decision_row")
-DECISION_DIM = 4 * TOTAL_HEADS  # 512
+DECISION_DIM = 4 * TOTAL_HEADS  # 512 default for H_total=128
 
 
 def assemble_decision_features(
@@ -15,12 +15,14 @@ def assemble_decision_features(
     decision_block: np.ndarray,
     target_candidate: int,
 ) -> np.ndarray:
-    """Assemble ``[N, 512]`` float32 C512 features for ``target_candidate``."""
+    """Assemble ``[N, 4 * H]`` float32 decision features for ``target_candidate``."""
     q = np.asarray(q_block, dtype=np.float32)
     c = np.asarray(cand_blocks, dtype=np.float32)
     d = np.asarray(decision_block, dtype=np.float32)
-    if c.ndim != 3:
-        raise ValueError(f"Expected cand_blocks [K, N, H], got {c.shape}")
+    if q.ndim != 2 or d.ndim != 2 or c.ndim != 3:
+        raise ValueError(f"Expected q [N,H], c [K,N,H], d [N,H], got {q.shape}, {c.shape}, {d.shape}")
+    if q.shape != d.shape or c.shape[1:] != q.shape:
+        raise ValueError(f"Mismatched feature shapes: q={q.shape}, c={c.shape}, d={d.shape}")
     k_cand = c.shape[0]
     if not 0 <= target_candidate < k_cand:
         raise IndexError(f"target_candidate={target_candidate} out of range for K={k_cand}")

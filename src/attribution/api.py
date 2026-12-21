@@ -5,9 +5,13 @@ Default behavior is 100% automatic (zero human evidence labels required):
     (switches to ``single_scope`` automatically when ``allowed`` restricts scope).
   - ``method="joint_multi"``: frozen GS1-9B + JL-B 512-dim probe + Multi3.
   - ``method="rich_attention"``: frozen GS1-9B + C_A768 (K=8) + unit/single/multi3.
-  - ``method="equal_weight_ca"``: training-free Step-0 equal-weight 768-dim baseline.
+  - ``method="equal_weight_ca"``: training-free Step-0 equal-weight 6*H baseline.
   - ``method="jevidence"``: upstream J3 (two-block K=11) baseline.
   - ``method="human_adaptation"``: explicit opt-in JL+HUM@1.0 for citable excerpts.
+
+Any custom backbone satisfying ``BackboneProtocol`` can be passed to
+``AttributionEngine(backbone=...)`` together with a refitted ``LinearProbe``
+(or ``probe_path``) or the training-free ``equal_weight_ca`` route.
 """
 from __future__ import annotations
 
@@ -17,7 +21,8 @@ from typing import Any, Mapping
 import numpy as np
 
 from .adaptation.empty_policy import apply_empty_and_confidence_policy
-from .backbones.gs1 import ForwardCapture, GS1Backbone
+from .backbones.base import ForwardCapture, load_backbone
+from .backbones.gs1 import GS1Backbone
 from .data.schema import (
     AttributionRequest,
     AttributionResult,
@@ -27,7 +32,7 @@ from .data.schema import (
 from .decoding.regions import is_restricted_scope
 from .decoding.units import aggregate_token_scores_to_units, rank_units
 from .decoding.windows import decode_windows
-from .probes.linear import LinearProbe, load_method_probe, load_methods_registry
+from .probes.linear import LinearProbe, load_method_probe, load_methods_registry, load_probe_manifest
 
 
 def resolve_decoder(method: str, decoder: str | None, req: AttributionRequest, *, configs_dir: Path | None = None) -> str:
@@ -154,19 +159,44 @@ class AttributionEngine:
         weights_dir: str | Path | None = None,
         configs_dir: str | Path | None = None,
     ):
-        self.backbone = backbone if backbone is not None else GS1Backbone(model_dir=model_dir, device=device)
+        if backbone is None:
+            self.backbone = GS1Backbone(model_dir=model_dir, device=device)
+        elif isinstance(backbone, str):
+            self.backbone = load_backbone(backbone, model_dir=model_dir, device=device)
+        else:
+            self.backbone = backbone
         self.weights_dir = Path(weights_dir) if weights_dir is not None else None
         self.configs_dir = Path(configs_dir) if configs_dir is not None else None
-        self._probe_cache: dict[tuple[str, float | None], LinearProbe] = {}
+        self._probe_cache: dict[tuple[str, float | None, int | None], LinearProbe] = {}
+        self._path_probe_cache: dict[Path, LinearProbe] = {}
 
-    def get_probe(self, method: str, *, blend_lambda: float | None = None) -> LinearProbe:
-        key = (method, blend_lambda)
+    def _equal_weight_dim(self) -> int | None:
+        total_heads = getattr(self.backbone, "total_heads", None)
+        if total_heads is not None and int(total_heads) > 0:
+            return 6 * int(total_heads)
+        return None
+
+    def get_probe(
+        self,
+        method: str,
+        *,
+        blend_lambda: float | None = None,
+        probe_path: str | Path | None = None,
+    ) -> LinearProbe:
+        if probe_path is not None:
+            p = Path(probe_path).expanduser().resolve()
+            if p not in self._path_probe_cache:
+                self._path_probe_cache[p] = load_probe_manifest(p)
+            return self._path_probe_cache[p]
+        ew_dim = self._equal_weight_dim() if method == "equal_weight_ca" else None
+        key = (method, blend_lambda, ew_dim)
         if key not in self._probe_cache:
             self._probe_cache[key] = load_method_probe(
                 method,
                 weights_dir=self.weights_dir,
                 configs_dir=self.configs_dir,
                 blend_lambda=blend_lambda,
+                feature_dim=ew_dim,
             )
         return self._probe_cache[key]
 
@@ -175,6 +205,8 @@ class AttributionEngine:
         request: AttributionRequest | Mapping[str, Any],
         *,
         method: str = "joint_single",
+        probe: LinearProbe | None = None,
+        probe_path: str | Path | None = None,
         decoder: str | None = None,
         budget: int = 64,
         top_k_units: int | None = None,
@@ -183,15 +215,18 @@ class AttributionEngine:
         blend_lambda: float | None = None,
     ) -> AttributionResult:
         req = normalize_request(request)
-        probe = self.get_probe(method, blend_lambda=blend_lambda)
+        active_probe = probe if probe is not None else self.get_probe(
+            method, blend_lambda=blend_lambda, probe_path=probe_path
+        )
+        m_name = active_probe.name if (probe is not None or probe_path is not None) else method
         eff_decoder = resolve_decoder(method, decoder, req, configs_dir=self.configs_dir)
         units = list(req.units) if req.units is not None else (default_line_units(req.state) if eff_decoder == "unit" else None)
         capture = self.backbone.forward_capture(req, units=units)
         return extract_from_capture(
             req,
             capture,
-            probe,
-            method_name=method,
+            active_probe,
+            method_name=m_name,
             decoder=eff_decoder,
             budget=budget,
             top_k_units=top_k_units,

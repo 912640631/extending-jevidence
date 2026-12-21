@@ -1,4 +1,4 @@
-"""Unified JSONL command-line interface for GS1 unit and span attribution."""
+"""Unified JSONL command-line interface for unit and span decision attribution."""
 from __future__ import annotations
 
 import argparse
@@ -13,13 +13,24 @@ from .probes.linear import load_methods_registry
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="gs1-attr",
-        description="Unit-level and span-level decision attribution on frozen GS1-9B.",
+        description="Unit-level and span-level decision attribution on frozen decision backbones (default: GS1-9B).",
     )
     p.add_argument("input", type=Path, nargs="?", help="Input JSONL file (state, question, options).")
     p.add_argument("--list-methods", action="store_true", help="Print available public methods and exit.")
-    p.add_argument("--model-dir", type=Path, default=None, help="Path to GS1-9B checkpoint (or set ATTR_MODEL_DIR).")
+    p.add_argument(
+        "--backbone",
+        default="gs1",
+        help="Backbone spec: 'gs1' (default) or 'module.path:ClassName' implementing BackboneProtocol.",
+    )
+    p.add_argument("--model-dir", type=Path, default=None, help="Path to backbone checkpoint (or set ATTR_MODEL_DIR).")
     p.add_argument("--weights-dir", type=Path, default=None, help="Override weights directory.")
     p.add_argument("--configs-dir", type=Path, default=None, help="Override configs directory.")
+    p.add_argument(
+        "--probe",
+        type=Path,
+        default=None,
+        help="Optional path to a custom probe manifest JSON (e.g., refitted for another backbone).",
+    )
     p.add_argument("--device", default="cuda:0", help="Torch device (default: cuda:0).")
     p.add_argument(
         "--method",
@@ -54,6 +65,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("the following arguments are required: input")
 
     engine = AttributionEngine(
+        backbone=args.backbone,
         model_dir=args.model_dir,
         device=args.device,
         weights_dir=args.weights_dir,
@@ -69,6 +81,7 @@ def main(argv: list[str] | None = None) -> int:
                 res = engine.extract(
                     json.loads(line),
                     method=args.method,
+                    probe_path=args.probe,
                     decoder=args.decoder,
                     budget=args.budget,
                     top_k_units=args.top_k_units,

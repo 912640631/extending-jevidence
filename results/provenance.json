@@ -1,10 +1,15 @@
 {
-  "release_version": "0.1.0",
-  "generated_date": "2026-12-18",
+  "release_version": "0.2.0",
+  "generated_date": "2026-12-21",
   "backbone": "GS1-9B (frozen, bf16, xml_decision template)",
   "tables": {
     "results/tables/table1_unit_attribution.json": {
-      "probe_manifests": ["weights/j3_two_block_k11.json", "weights/c512_loo.json", "weights/rich_ca768_k8.json", "weights/jl_b_512.json"],
+      "probe_manifests": [
+        "weights/j3_two_block_k11.json",
+        "weights/c512_loo.json",
+        "weights/rich_ca768_k8.json",
+        "weights/jl_b_512.json"
+      ],
       "training_free_entry": "equal_weight_ca (Step 0, ones(768))",
       "distinction": "J3/C512/C_A768 trained on 2,000 LOO questions; JL-B trained on 1,000 LOO + 500 ContractNLI + 500 Evidence Inference inputs. Use control1_feat_sup.json for strict apples-to-apples feature vs supervision ablation."
     },
@@ -12,12 +17,44 @@
       "scope": "Strict controlled 2x3 ablation on identical 996 train / 100 dev / 349 loo_test / 3,279 human questions, identical predicted candidates and teacher responses."
     },
     "results/tables/table2_span_behavior.json": {
-      "probe_manifests": ["weights/j3_two_block_k11.json", "weights/rich_ca768_k8.json", "weights/jl_b_512.json", "weights/both_g_512_ref.json"],
+      "probe_manifests": [
+        "weights/j3_two_block_k11.json",
+        "weights/rich_ca768_k8.json",
+        "weights/jl_b_512.json",
+        "weights/both_g_512_ref.json"
+      ],
       "verification": "Token-to-unit overlap aggregation checked against unit outputs; Single64/Multi3 decoder verified 328/328 exact against historical R4 windows; independently replicated on replica_320."
     },
     "results/tables/table3_human_adaptation.json": {
-      "probe_manifests": ["weights/jl_b_512.json", "weights/optional_human/hum_512.json"],
+      "probe_manifests": [
+        "weights/jl_b_512.json",
+        "weights/optional_human/hum_512.json"
+      ],
       "scope": "Optional human-supervised adaptation kept separate from pure-automatic decision attribution."
+    },
+    "results/tables/table4_cross_backbone.json": {
+      "scope": "Cross-backbone method generalization across karpo-decision-12B (Gemma 4 12B, bidirectional), StartLux-Decision-v1-9B (Qwen3.5 9B, pure causal), and pplx-decider-flash-v1.3 (Qwen3.5 4B, non-causal) on the 1k controlled automatic pool.",
+      "reference_adapters": [
+        "examples/cross_backbone_adapters/karpo_gemma.py",
+        "examples/cross_backbone_adapters/startlux.py",
+        "examples/cross_backbone_adapters/pplx_decider.py"
+      ],
+      "probe_weights_redistributed": false,
+      "comparison_rule": "Compare relative gains and paired document-clustered 95% CIs within each backbone only."
+    },
+    "results/tables/table5_pplx_locate_comparison.json": {
+      "scope": "System-level paradigm comparison on pplx-decider-flash-v1.3 comparing 1-forward zero-human linear probes (Single64 / Multi3) against the model's native 2-forward supervised locate-span head (LoRA + SpanHead) across fresh_320, replica_320, ContractNLI, and Evidence Inference.",
+      "probe_weights_redistributed": false
     }
+  },
+  "cross_backbone_validation": {
+    "models": [
+      "karpo-decision-12B",
+      "StartLux-Decision-v1-9B",
+      "pplx-decider-flash-v1.3"
+    ],
+    "reference_adapters": "examples/cross_backbone_adapters/",
+    "weights_redistributed": false,
+    "note": "Shipped probe manifests under weights/ target GS1-9B only. Cross-backbone probes were refitted independently on each target backbone using the controlled 1k automatic pool (zero human evidence labels) and c_scale calibration."
   }
 }

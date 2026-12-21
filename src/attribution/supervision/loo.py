@@ -7,6 +7,13 @@ from ..data.schema import AttributionRequest, default_line_units, normalize_requ
 from .interventions import InterventionCache, InterventionCost, build_delete_retain_texts, intervention_key
 
 
+def _predict(backbone: Any, req: AttributionRequest, *, state_override: str | None = None) -> dict[str, Any]:
+    fn = getattr(backbone, "predict_logits", None) or backbone.forward_logits
+    if state_override is None:
+        return fn(req)
+    return fn(req, state_override=state_override)
+
+
 def generate_loo_targets(
     backbone: Any,
     records: Sequence[AttributionRequest | dict[str, Any]],
@@ -24,7 +31,7 @@ def generate_loo_targets(
     for raw in records:
         req = normalize_request(raw)
         units = list(req.units) if req.units is not None else default_line_units(req.state)
-        full = backbone.forward_logits(req)
+        full = _predict(backbone, req)
         tp = int(full["predicted_prompt"])
         p_full_tp = float(full["probs_prompt"][tp])
         cost.logical_requests += 1
@@ -40,12 +47,18 @@ def generate_loo_targets(
                 cost.cache_hits += 1
                 p_del_tp = float(cached["probs_prompt"][tp])
             else:
-                res = backbone.forward_logits(req, state_override=del_state)
+                res = _predict(backbone, req, state_override=del_state)
                 cost.new_forwards += 1
                 cost.estimated_new_tokens += max(1, len(del_state) // 4 + 64)
                 p_del_tp = float(res["probs_prompt"][tp])
                 if cache is not None:
-                    cache.put(key, {"probs_prompt": [float(v) for v in res["probs_prompt"]], "logits": [float(v) for v in res["logits"]]})
+                    cache.put(
+                        key,
+                        {
+                            "probs_prompt": [float(v) for v in res["probs_prompt"]],
+                            "logits": [float(v) for v in res["logits"]],
+                        },
+                    )
             drops.append(p_full_tp - p_del_tp)
 
         outputs.append(

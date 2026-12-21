@@ -16,6 +16,7 @@ Input (state, question, options)
 1. **Stronger decision attribution**: Enriches near-decision attention with GS1's role-aligned full attention (`<question>`, `<option_i>`, candidate diff, `<|decide|>`)—beating the trained `J3` baseline **even with zero training** (`0.5502` Pearson, `92.41%` AUROC)—and extends unit LOO to automatic deletion/retention joint supervision (significant gains on all 4 metrics across all features in a 996-question controlled ablation).
 2. **Span-level original-text extraction**: Moves beyond pre-segmented unit ranking to token-level scoring and budgeted decoding (`Single64` / `Multi3`) mapped to exact character offsets in `state`; across 640 held-out documents (8 tasks), `Multi3` adds `+3.1` to `+6.8 ΔJ` over `Single64` for every frozen probe.
 3. **Clear separation of automatic generalization vs. human adaptation**: All training-free and automatic routes use zero human evidence labels and generalize cleanly across tasks; product-oriented contiguous citation (`human_adaptation`) is physically isolated and opt-in.
+4. **Cross-backbone generalization & paradigm validation**: Refitting the same 1-forward, zero-human-label pipeline on 3 heterogeneous backbones outside `GS1-9B` (`karpo-decision-12B` Gemma 4, pure-causal `StartLux-Decision-v1-9B`, and 4B `pplx-decider-flash-v1.3`) confirms `Multi3 > Single64` in **18/18** cells and `JL > J3` in **6/6** model-batch cells; on `pplx-decider-flash-v1.3`, 1-forward `JL + Multi3` strongly outperforms the native 2-forward supervised `locate-span` head on both behavioral `J` and human citation F1.
 
 ---
 
@@ -155,6 +156,31 @@ ContractNLI + Evidence Inference original test positives (`n = 2,341`; `HUM` tra
 | `joint_single` (`JL-B`, pure auto) | 52.9% | 28.6% |
 | **`human_adaptation` (`JL+HUM@1.0`, opt-in)** | **56.6%** | **33.4%** |
 
+### Table 4: Cross-Backbone Method Generalization (3 Heterogeneous Models, 1k Controlled Auto Pool)
+
+To test **method portability** (refitting lightweight probes with zero human labels and `c_scale` margin calibration—no cross-backbone weight transfer), we ran the full pipeline on three models outside `GS1-9B` (reference adapters in [`examples/cross_backbone_adapters/`](examples/cross_backbone_adapters/); cross-backbone probe weights are not redistributed):
+
+| Backbone (Architecture & Mask) | Unit `C_A768` vs `J3` (ΔPearson / ΔHit@1) | `fresh_320` `J`: `J3` / `C_A768` / `JL` (M3) | `replica_320` `J`: `J3` / `C_A768` / `JL` (M3) | `Multi3 − Single64` (`JL` ΔJ, A / B) |
+|---|---|---|---|---|
+| **`karpo-decision-12B`** *(Gemma 4 12B, 40 sliding + 8 full, bidirectional)* | **+0.0113** / **+3.05pp** | 8.35 / 8.46 / **11.00** *(11.16\*)* | 8.43 / 10.06 / **12.03** *(13.12\*)* | **+3.78** / **+4.42** |
+| **`StartLux-Decision-v1-9B`** *(Qwen3.5 9B, pure causal)* | **+0.1315** / **+8.11pp** | 4.36 / 7.20 / **7.00** *(7.51\*)* | 5.31 / 7.59 / **8.67** *(7.96\*)* | **+3.32** / **+4.11** |
+| **`pplx-decider-flash-v1.3`** *(Qwen3.5 4B, global non-causal)* | -0.0081 / +0.40pp *(eq_ca 89.2%)* | 5.33 / 7.29 / **7.89** *(8.52\*)* | 5.93 / 8.95 / **10.21** *(10.44\*)* | **+3.21** / **+4.67** |
+
+*\*Values in parentheses show `C_A768 + JL` (Multi3). Raw `J` scales depend on each model's temperature/`c_scale` and are compared strictly within each backbone.*
+
+**Takeaway**: `Multi3` improves behavioral `J` over `Single64` in **18/18** cells (3 models × 2 batches × 3 probes, all 95% CIs exclude 0), and `JL` beats `J3` in **6/6** model-batch cells (`+2.56` to `+4.28 ΔJ`). Complete unit, block-diagnostic, and CI tables are in [`docs/analysis/cross_backbone_generalization.md`](docs/analysis/cross_backbone_generalization.md).
+
+### Table 5: System-Level Comparison vs. Native Supervised `locate-span` (`pplx-decider-flash-v1.3`)
+
+On identical decision-correct items of `pplx-decider-flash-v1.3`, we compare 1-forward zero-human-label linear probes (`B = 64`) against the model's native 2-forward supervised `locate-span` adapter (LoRA + SpanHead, best template at natural length):
+
+| Method | Forwards | Human Labels | Mean Tokens | `fresh_320` / `replica_320` `J ↑` | ContractNLI `char F1 / FullCov ↑` | Evidence Inference `char F1 / FullCov ↑` |
+|---|---:|---|---:|---:|---:|---:|
+| Native `locate-span` (best template) | 2 | Supervised head | 7–11 | -15.89 / -15.62 | 18.8% / 11.4% | 20.5% / 18.7% |
+| `JL + Single64` *(ours)* | 1 | **Zero** | 59–64 | +4.89 / +6.32 | 57.1% / 34.8% | **50.0%** / 62.9% |
+| **`JL + Multi3` *(ours)*** | **1** | **Zero** | 59–64 | **+8.88 / +11.64** | **57.5% / 41.5%** | 49.3% / **67.0%** |
+| **`C_A768+JL + Multi3` *(ours)*** | **1** | **Zero** | 59–64 | **+9.31 / +11.56** | 56.6% / 38.4% | 49.7% / **67.7%** |
+
 ---
 
 ## 5. Custom Training, Docs & License
@@ -167,6 +193,8 @@ To train an automatic probe on your own JSONL data (zero human labels):
 - [`docs/reproduction.md`](docs/reproduction.md) — End-to-end reproduction & custom training commands
 - [`docs/data_and_licensing.md`](docs/data_and_licensing.md) — External datasets, deduplication rules & why raw texts are excluded
 - [`docs/analysis/controlled_ablation.md`](docs/analysis/controlled_ablation.md) — Complete Feature × Supervision & Scoring × Decoding tables
+- [`docs/analysis/cross_backbone_generalization.md`](docs/analysis/cross_backbone_generalization.md) — Cross-backbone validation (Table 4), `C512` causal diagnostics & `locate-span` comparison (Table 5)
+- [`examples/cross_backbone_adapters/`](examples/cross_backbone_adapters/) — Frozen reference `BackboneProtocol` adapters for `karpo-12B`, `StartLux-9B`, and `pplx-4B`
 - [`docs/analysis/equal_weight_and_steps.md`](docs/analysis/equal_weight_and_steps.md) & [`docs/analysis/negative_results_and_limits.md`](docs/analysis/negative_results_and_limits.md) — Step trajectory, position bias & failure modes
 
 Released under [Apache-2.0](LICENSE); upstream licenses and dataset notices are in [`THIRD_PARTY.md`](THIRD_PARTY.md).

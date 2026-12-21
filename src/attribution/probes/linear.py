@@ -10,9 +10,8 @@ from typing import Any
 import numpy as np
 
 from ..config import resolve_paths
-from ..features.decision import DECISION_DIM
-from ..features.rich import RICH_DIM, assemble_rich_features, equal_weight_vector
-from ..features.two_block import TWO_BLOCK_DIM, assemble_two_block
+from ..features.rich import assemble_rich_features, equal_weight_vector
+from ..features.two_block import assemble_two_block
 
 
 @dataclass(frozen=True)
@@ -25,6 +24,8 @@ class LinearProbe:
     supervision: str = "unknown"
     human_labels_used: bool = False
     metadata: dict[str, Any] | None = None
+    backbone: str | None = None
+    template: str | None = None
 
     @property
     def dim(self) -> int:
@@ -64,7 +65,12 @@ def weight_sha256(weights: np.ndarray, bias: float = 0.0) -> str:
     return h.hexdigest()
 
 
-def load_probe_manifest(path: str | Path, *, verify_sha256: bool = True) -> LinearProbe:
+def load_probe_manifest(
+    path: str | Path,
+    *,
+    verify_sha256: bool = True,
+    expected_backbone: str | None = None,
+) -> LinearProbe:
     p = Path(path)
     data = json.loads(p.read_text(encoding="utf-8"))
     w = np.asarray(data["weights"], dtype=np.float64)
@@ -76,6 +82,12 @@ def load_probe_manifest(path: str | Path, *, verify_sha256: bool = True) -> Line
         actual = weight_sha256(w, bias)
         if actual != data["weights_sha256"]:
             raise ValueError(f"SHA256 mismatch for probe {p}: expected {data['weights_sha256']}, got {actual}")
+    manifest_backbone = str(data["backbone"]) if data.get("backbone") is not None else None
+    manifest_template = str(data["template"]) if data.get("template") is not None else None
+    if expected_backbone is not None and manifest_backbone is not None and manifest_backbone != expected_backbone:
+        raise ValueError(
+            f"Backbone mismatch for probe {p}: expected {expected_backbone!r}, got {manifest_backbone!r}"
+        )
     return LinearProbe(
         name=str(data.get("name", p.stem)),
         feature_mode=str(data["feature_mode"]),
@@ -85,18 +97,29 @@ def load_probe_manifest(path: str | Path, *, verify_sha256: bool = True) -> Line
         supervision=str(data.get("supervision", "unknown")),
         human_labels_used=bool(data.get("human_labels_used", False)),
         metadata={k: v for k, v in data.items() if k != "weights"},
+        backbone=manifest_backbone,
+        template=manifest_template,
     )
 
 
-def save_probe_manifest(path: str | Path, probe: LinearProbe, *, extra: dict[str, Any] | None = None) -> Path:
+def save_probe_manifest(
+    path: str | Path,
+    probe: LinearProbe,
+    *,
+    backbone: str | None = None,
+    template: str | None = None,
+    extra: dict[str, Any] | None = None,
+) -> Path:
     p = Path(path)
     p.parent.mkdir(parents=True, exist_ok=True)
     w = np.asarray(probe.weights, dtype=np.float64)
+    eff_backbone = backbone or probe.backbone or (extra.get("backbone") if extra else None) or "GS1-9B"
+    eff_template = template or probe.template or (extra.get("template") if extra else None) or "xml_decision"
     payload: dict[str, Any] = {
         "schema_version": "1.0",
         "name": probe.name,
-        "backbone": "GS1-9B",
-        "template": "xml_decision",
+        "backbone": str(eff_backbone),
+        "template": str(eff_template),
         "feature_mode": probe.feature_mode,
         "feature_dim": int(w.size),
         "two_block_k": probe.two_block_k,
@@ -124,6 +147,8 @@ def load_method_probe(
     weights_dir: str | Path | None = None,
     configs_dir: str | Path | None = None,
     blend_lambda: float | None = None,
+    feature_dim: int | None = None,
+    expected_backbone: str | None = None,
 ) -> LinearProbe:
     """Resolve a public method name to a ``LinearProbe`` without loading HUM unless requested."""
     paths = resolve_paths(weights_dir=weights_dir, configs_dir=configs_dir)
@@ -133,7 +158,7 @@ def load_method_probe(
         raise KeyError(f"Unknown method {method!r}. Available: {sorted(methods)}")
     spec = methods[method]
     if spec.get("equal_weight"):
-        dim = int(spec["feature_dim"])
+        dim = int(feature_dim if feature_dim is not None else spec["feature_dim"])
         return LinearProbe(
             name=method,
             feature_mode=str(spec["feature_mode"]),
@@ -143,11 +168,16 @@ def load_method_probe(
             supervision="none",
             human_labels_used=False,
             metadata={"public_name": spec["public_name"], "internal_id": spec["internal_id"]},
+            backbone=expected_backbone,
         )
 
     rel_weight = spec["weight_file"]
-    w_path = paths.weights_dir / Path(rel_weight).name if not (paths.weights_dir.parent / rel_weight).exists() else (paths.weights_dir.parent / rel_weight)
-    base_probe = load_probe_manifest(w_path)
+    w_path = (
+        paths.weights_dir / Path(rel_weight).name
+        if not (paths.weights_dir.parent / rel_weight).exists()
+        else (paths.weights_dir.parent / rel_weight)
+    )
+    base_probe = load_probe_manifest(w_path, expected_backbone=expected_backbone)
 
     if spec.get("human_labels_used"):
         from ..adaptation.human import apply_human_adaptation

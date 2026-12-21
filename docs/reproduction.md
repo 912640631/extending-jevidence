@@ -79,3 +79,36 @@ gs1-attr examples/sample_requests.jsonl --method human_adaptation
    python scripts/evaluate_units.py --scores outputs/eval_rich.jsonl --baseline outputs/eval_j3.jsonl
    python scripts/evaluate_behavior.py --rows outputs/behavior_rows.jsonl --compare JL-B_multi3:JL-B_single
    ```
+
+## 4. Porting to Another Backbone (`BackboneProtocol` & `c_scale` Calibration)
+
+To apply this pipeline to another decision backbone (without modifying core package dependencies):
+
+1. **Implement `attribution.backbones.BackboneProtocol`** (`total_heads`, `full_layers`, `identity()`, `predict_logits()`, `forward_capture()`), reusing the zero-dependency helpers in `attribution.backbones.capture_utils` (`probs_rows`, `group_memory`, `build_token_mapping_from_offsets`, `aggregate_capture_to_units`).
+   - Frozen, path-agnostic reference implementations for `karpo-decision-12B`, `StartLux-Decision-v1-9B`, and `pplx-decider-flash-v1.3` are provided in [`examples/cross_backbone_adapters/`](../examples/cross_backbone_adapters/).
+2. **Generate scale-calibrated automatic supervision** on a ~1k automatic training pool (using `--c-scale-dev` to compute the backbone's median log-odds margin on your dev split):
+   ```bash
+   python scripts/generate_supervision.py \
+     --backbone my_pkg.my_adapter:MyBackbone --model-dir /path/to/checkpoint \
+     --input my_train_1k.jsonl --c-scale-dev my_dev.jsonl --mode joint \
+     --output outputs/train_joint.jsonl --cache-db cache/my_backbone.sqlite
+   ```
+3. **Extract features and train a backbone-specific linear probe** (recording the target `--backbone` and `--template` in the exported manifest):
+   ```bash
+   python scripts/extract_features.py \
+     --backbone my_pkg.my_adapter:MyBackbone --model-dir /path/to/checkpoint \
+     --input my_train_1k.jsonl --supervision outputs/train_joint.jsonl \
+     --mode joint --feature-mode rich_ca768 --two-block-k 8 --output cache/train_joint.npz
+
+   python scripts/train_probe.py \
+     --mode joint --train cache/train_joint.npz --dev cache/dev_joint.npz \
+     --feature-mode rich_ca768 --two-block-k 8 \
+     --backbone my-backbone-id --template my-template-id \
+     --name my_jl_probe --output outputs/my_jl_probe.json
+   ```
+4. **Run single-forward inference** using `--backbone` and `--probe`:
+   ```bash
+   gs1-attr examples/sample_requests.jsonl \
+     --backbone my_pkg.my_adapter:MyBackbone --model-dir /path/to/checkpoint \
+     --probe outputs/my_jl_probe.json --decoder multi3 --budget 64
+   ```

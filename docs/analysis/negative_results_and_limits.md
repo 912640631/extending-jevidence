@@ -1,6 +1,6 @@
 # Negative Results, Reversals, and Known Limitations
 
-To avoid cherry-picking best batches, we summarize key negative or nuanced findings from our diagnostic branches:
+To avoid cherry-picking best batches, we summarize key negative or nuanced findings from both the `GS1-9B` diagnostic branches and the cross-backbone generalization experiments:
 
 1. **Position bias on DecisionPivot (single-point edits)**:
    - On DecisionPivot v1.1 single-point Core pairs (1,200 pairs), `JL-B Single64` trailed `C-refit Single64` (`-6.50pp [-8.50, -4.58]` Pair Hit@64), while dual-window (`2×32`) improved both (`JL +11.42pp`, `C +4.75pp`) and discrete Top-64 favored `JL` (`52.33%` vs `45.17%`).
@@ -14,7 +14,12 @@ To avoid cherry-picking best batches, we summarize key negative or nuanced findi
    - Directly training linear probes on pairwise true-`J` differences (`RankJ`) improved fixed-candidate reranking (`+0.646 J`), but **degraded when searching the full document** (`-0.896 J` vs `JL-B`) due to out-of-pool high-score false positives.
    - Adding out-of-fold hard-window mining (`active_j`) eliminated the search reversal (`-1.423 -> +0.056`), yet net gain over `JL-B` remained small and batch-dependent (`+0.124 [-0.101, +0.356]`). Therefore, `JL-B` was retained as the primary probe.
 
-4. **Known engineering & scientific limits**:
-   - Current verified weights target **GS1-9B** only; cross-backbone validation (P1) is planned next.
+4. **Cross-backbone nuances and boundaries (`Table 4` & `Table 5`)**:
+   - **No single unit feature dominates every metric on every backbone**: On `pplx-decider-flash-v1.3` (Qwen3.5 4B non-causal), training-free `equal_weight_ca` already achieves the highest broad unit ranking (`94.35%` AUROC / `89.17%` Hit@1), while LOO-fitted `C512` alone drops below `J3` (`80.85%` vs `86.61%` Hit@1) because of a noisy `question_row` block; concatenating `two_block` (`C_A768`) is needed to restore Hit@1 (`87.01%`). On `karpo-decision-12B`, `C_A768` improves Pearson and Hit@1 over `J3` while trading off Recall@5 and AUROC.
+   - **Causal option-order asymmetry**: On pure-causal `StartLux-Decision-v1-9B`, `C_A768` beats `J3` strongly across all unit metrics (`+0.1315` Pearson, `+8.11pp` Hit@1), but 4-block ablation confirms `candidate_diff` has negligible marginal contribution once `candidate_row` and `decision_row` are present.
+   - **Batch variance between `JL` and `C_A768` under Multi3**: On `StartLux-Decision-v1-9B`, `JL` is statistically tied with `C_A768` on `fresh_320` (`-0.20 [-0.89, +0.46]`) before pulling ahead on `replica_320` (`+1.08 [+0.46, +1.73]`).
+   - **No cross-backbone weight transfer**: Shipped weights target `GS1-9B` only; cross-backbone probe weights are not redistributed, and raw absolute `J` values must never be compared across models with different temperatures or `c_scale`.
+
+5. **Known engineering & input limits**:
    - `units` decoding requires meaningful short units (sentences/clauses); raw newline splits on long-paragraph documents (e.g., Evidence Inference) perform poorly compared to budgeted token windows.
    - Confidence thresholding cannot reliably separate answerable from unanswerable/empty-evidence items; observable no-evidence option detection (`empty_policy="flag"`) is used instead.

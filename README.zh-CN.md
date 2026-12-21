@@ -16,6 +16,7 @@
 1. **更强的决策归因**：顺着 GS1 角色注意力结构构造富注意力（`<question>`、`<option_i>`、候选差、`<|decide|>`）——**免训即超越训练后的上游 `J3`**（Pearson `0.5502` / AUROC `92.41%`）——并将单元 LOO 扩展为自动删除/保留联合监督（996 题受控消融四项指标全面显著提升）。
 2. **扩展到原文片段提取定位**：从预切分单元排序推进到无需预分句的 token 打分与固定预算选段（`Single64` / `Multi3`），精确映射回原始 `state` 字符区间；在 640 篇留出新文档（8 任务）上，`Multi3` 对所有冻结探针均带来独立行为增益（`+3.1～+6.8 ΔJ`）。
 3. **清晰分离自动泛化与人工适配**：上述免训与纯自动路线均零人工证据标注，跨任务泛化与重训门槛低；面向完整引文覆盖的人工适配（`human_adaptation`）物理隔离、按需显式开启。
+4. **跨模型方法泛化与原生定位头对照**：在 `GS1-9B` 之外的 3 个异构决策模型（Gemma 4 12B `karpo-decision-12B`、纯因果 `StartLux-Decision-v1-9B`、4B 非因果 `pplx-decider-flash-v1.3`）上复现同一套 1 次前向、零人工标注流程，`Multi3 > Single64` 在 **18/18** 组对照中全面显著成立，`JL > J3` 在 **6/6** 模型-批次全正；在 `pplx-decider-flash-v1.3` 上，单前向 `JL + Multi3` 在行为 `J` 与人工引文 F1 上均大幅超越自带双前向有监督的 `locate-span` 头。
 
 ---
 
@@ -155,6 +156,31 @@ print(res.predicted_option, res.status, [(s.source, s.span, s.text) for s in res
 | `joint_single`（`JL-B`，纯自动） | 52.9% | 28.6% |
 | **`human_adaptation`（`JL+HUM@1.0`，人工适配）** | **56.6%** | **33.4%** |
 
+### 表四　跨模型方法泛化验证（3 个异构决策模型，1k 受控自动池）
+
+为验证**方法跨骨干泛化**（零人工标注 + `c_scale` 尺度校准独立重训，不做跨模型权重直迁），在 `GS1-9B` 之外的三个异构决策模型上跑通完整流程（冻结参考适配器见 [`examples/cross_backbone_adapters/`](examples/cross_backbone_adapters/)；跨模型探针权重不随仓库分发）：
+
+| 模型（底座与注意力掩码） | 单元 `C_A768 - J3`（ΔPearson / ΔHit@1） | `fresh_320` `J`：`J3` / `C_A768` / `JL`（M3） | `replica_320` `J`：`J3` / `C_A768` / `JL`（M3） | `Multi3 − Single64`（`JL` ΔJ，批 A / B） |
+|---|---|---|---|---|
+| **`karpo-decision-12B`** *（Gemma 4 12B，40 sliding + 8 full 双向）* | **+0.0113** / **+3.05pp** | 8.35 / 8.46 / **11.00** *（11.16\*）* | 8.43 / 10.06 / **12.03** *（13.12\*）* | **+3.78** / **+4.42** |
+| **`StartLux-Decision-v1-9B`** *（Qwen3.5 9B，纯因果）* | **+0.1315** / **+8.11pp** | 4.36 / 7.20 / **7.00** *（7.51\*）* | 5.31 / 7.59 / **8.67** *（7.96\*）* | **+3.32** / **+4.11** |
+| **`pplx-decider-flash-v1.3`** *（Qwen3.5 4B，全局非因果）* | -0.0081 / +0.40pp *（免训 eq_ca 89.2%）* | 5.33 / 7.29 / **7.89** *（8.52\*）* | 5.93 / 8.95 / **10.21** *（10.44\*）* | **+3.21** / **+4.67** |
+
+*\*括号内为 `C_A768 + JL`（Multi3）。因各模型温度与 `c_scale` 不同，严格只在同模型内部比较相对增益，不横比跨模型绝对 `J` 值。*
+
+**结论**：`Multi3` 相对 `Single64` 在 **18/18** 组对照（3 模型 × 2 批次 × 3 探针）全部显著为正（95% CI 均不含 0）；`JL` 相对 `J3` 在 **6/6** 模型-批次全面领先（`+2.56～+4.28 ΔJ`）。完整单元指标、`C512` 分块诊断与配对区间见 [`docs/analysis/cross_backbone_generalization.md`](docs/analysis/cross_backbone_generalization.md)。
+
+### 表五　`pplx-decider-flash-v1.3` 原生有监督 `locate-span` 系统级范式对照
+
+在 `pplx-decider-flash-v1.3` 同批预测正确样本上，将单前向零人工探针（`B = 64`）与模型自带的双前向有监督 `locate-span` 专用头（LoRA + SpanHead，较优模板自然长度）并列对照：
+
+| 方法 | 前向次数 | 人工标注需求 | 均值 tokens | `fresh_320` / `replica_320` `J ↑` | ContractNLI `char F1 / FullCov ↑` | Evidence Inference `char F1 / FullCov ↑` |
+|---|---:|---|---:|---:|---:|---:|
+| 原生 `locate-span`（较优模板） | 2 | 有监督专用头 | 7–11 | -15.89 / -15.62 | 18.8% / 11.4% | 20.5% / 18.7% |
+| `JL + Single64` *（本项目）* | 1 | **零人工标注** | 59–64 | +4.89 / +6.32 | 57.1% / 34.8% | **50.0%** / 62.9% |
+| **`JL + Multi3` *（本项目）*** | **1** | **零人工标注** | 59–64 | **+8.88 / +11.64** | **57.5% / 41.5%** | 49.3% / **67.0%** |
+| **`C_A768+JL + Multi3` *（本项目）*** | **1** | **零人工标注** | 59–64 | **+9.31 / +11.56** | 56.6% / 38.4% | 49.7% / **67.7%** |
+
 ---
 
 ## 5. 自定义训练、文档索引与许可
@@ -167,6 +193,8 @@ print(res.predicted_option, res.status, [(s.source, s.span, s.text) for s in res
 - [`docs/reproduction.md`](docs/reproduction.md) — 端到端复现与自定义训练指引
 - [`docs/data_and_licensing.md`](docs/data_and_licensing.md) — 外部数据来源、去重规则与不分发原始正文说明
 - [`docs/analysis/controlled_ablation.md`](docs/analysis/controlled_ablation.md) — 完整受控消融数据（特征 × 监督 & 打分 × 解码）
+- [`docs/analysis/cross_backbone_generalization.md`](docs/analysis/cross_backbone_generalization.md) — 跨模型方法泛化（表四）、纯因果 `C512` 诊断与原生 `locate-span` 范式对照（表五）
+- [`examples/cross_backbone_adapters/`](examples/cross_backbone_adapters/) — `karpo-12B`、`StartLux-9B`、`pplx-4B` 的冻结参考适配器实现
 - [`docs/analysis/equal_weight_and_steps.md`](docs/analysis/equal_weight_and_steps.md) 与 [`docs/analysis/negative_results_and_limits.md`](docs/analysis/negative_results_and_limits.md) — 训练轨迹、位置偏差与失败分析
 
 代码与轻量探针清单采用 [Apache-2.0 许可](LICENSE)；上游许可与数据条款见 [`THIRD_PARTY.md`](THIRD_PARTY.md)。

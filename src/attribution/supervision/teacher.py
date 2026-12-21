@@ -12,7 +12,39 @@ from .interventions import (
     build_delete_retain_texts,
     compute_behavior_metrics,
     intervention_key,
+    margin_from_logits,
 )
+
+
+def _predict(backbone: Any, req: AttributionRequest, *, state_override: str | None = None) -> dict[str, Any]:
+    fn = getattr(backbone, "predict_logits", None) or backbone.forward_logits
+    if state_override is None:
+        return fn(req)
+    return fn(req, state_override=state_override)
+
+
+def estimate_margin_scale(
+    backbone: Any,
+    records: Sequence[AttributionRequest | dict[str, Any]],
+    *,
+    min_scale: float = 1e-3,
+) -> float:
+    """Estimate per-backbone ``c_scale`` as median full-input log-odds margin.
+
+    Normalizing window/boundary targets by ``c_scale`` keeps the 1:1:1 joint
+    loss balanced across heterogeneous backbones with different logit scales
+    or readout temperatures.
+    """
+    margins: list[float] = []
+    for raw in records:
+        req = normalize_request(raw)
+        full = _predict(backbone, req)
+        tp = int(full["predicted_prompt"])
+        logits = np.asarray(full["logits"], dtype=np.float64)
+        margins.append(abs(margin_from_logits(logits, tp)))
+    if not margins:
+        return 1.0
+    return float(max(min_scale, float(np.median(margins))))
 
 
 def _run_or_cache(backbone, req, state_text, tp, checkpoint_id, cache, cost):
@@ -22,7 +54,7 @@ def _run_or_cache(backbone, req, state_text, tp, checkpoint_id, cache, cost):
     if cached is not None:
         cost.cache_hits += 1
         return np.asarray(cached["logits"], dtype=np.float64), np.asarray(cached["probs_prompt"], dtype=np.float64)
-    res = backbone.forward_logits(req, state_override=state_text)
+    res = _predict(backbone, req, state_override=state_text)
     cost.new_forwards += 1
     cost.estimated_new_tokens += max(1, len(state_text) // 4 + 64)
     logits = np.asarray(res["logits"], dtype=np.float64)
@@ -38,11 +70,15 @@ def generate_joint_teacher_labels(
     *,
     window_chars: int = 240,
     n_windows: int = 6,
+    c_scale: float = 1.0,
     cache: InterventionCache | None = None,
     checkpoint_id: str = "gs1-9b",
     seed: int = 42,
 ) -> tuple[list[dict[str, Any]], InterventionCost]:
-    """Generate automatic unit LOO, window (N-D), and boundary teacher labels."""
+    """Generate automatic unit LOO, window ``(N-D)/c_scale``, and boundary teacher labels."""
+    scale = float(c_scale)
+    if scale <= 0.0:
+        raise ValueError(f"c_scale must be positive, got {c_scale}")
     rng = np.random.default_rng(int(seed))
     cost = InterventionCost()
     teacher_rows: list[dict[str, Any]] = []
@@ -50,7 +86,7 @@ def generate_joint_teacher_labels(
     for raw in records:
         req = normalize_request(raw)
         units = list(req.units) if req.units is not None else default_line_units(req.state)
-        full = backbone.forward_logits(req)
+        full = _predict(backbone, req)
         tp = int(full["predicted_prompt"])
         logits_full = np.asarray(full["logits"], dtype=np.float64)
         p_full_tp = float(full["probs_prompt"][tp])
@@ -63,7 +99,6 @@ def generate_joint_teacher_labels(
             _, probs_del = _run_or_cache(backbone, req, del_text, tp, checkpoint_id, cache, cost)
             unit_drops.append(p_full_tp - float(probs_del[tp]))
 
-        # Candidate character windows spanning the document
         n_chars = len(req.state)
         wlen = min(int(window_chars), max(1, n_chars // 2))
         max_start = max(0, n_chars - wlen)
@@ -74,10 +109,10 @@ def generate_joint_teacher_labels(
             del_text, ret_text = build_delete_retain_texts(req.state, [sp])
             l_del, _ = _run_or_cache(backbone, req, del_text, tp, checkpoint_id, cache, cost)
             l_ret, _ = _run_or_cache(backbone, req, ret_text, tp, checkpoint_id, cache, cost)
-            bm = compute_behavior_metrics(logits_full, l_del, l_ret, tp)
-            windows.append({"char_span": [sp[0], sp[1]], "N": bm["N"], "D": bm["D"], "target": bm["N"] - bm["D"]})
+            bm = compute_behavior_metrics(logits_full, l_del, l_ret, tp, c_scale=scale)
+            cal_target = float((bm["N"] - bm["D"]) / scale)
+            windows.append({"char_span": [sp[0], sp[1]], "N": bm["N"], "D": bm["D"], "target": cal_target})
 
-        # Boundary shifts around the strongest window
         boundary_pairs = []
         if windows:
             best_w = max(windows, key=lambda w: w["target"])
@@ -89,12 +124,13 @@ def generate_joint_teacher_labels(
                 del_text, ret_text = build_delete_retain_texts(req.state, [(sa, sb)])
                 l_del, _ = _run_or_cache(backbone, req, del_text, tp, checkpoint_id, cache, cost)
                 l_ret, _ = _run_or_cache(backbone, req, ret_text, tp, checkpoint_id, cache, cost)
-                bm = compute_behavior_metrics(logits_full, l_del, l_ret, tp)
+                bm = compute_behavior_metrics(logits_full, l_del, l_ret, tp, c_scale=scale)
+                cal_t = float((bm["N"] - bm["D"]) / scale)
                 boundary_pairs.append(
                     {
                         "span_a": [ba, bb],
                         "span_b": [sa, sb],
-                        "delta_target": float(best_w["target"] - (bm["N"] - bm["D"])),
+                        "delta_target": float(best_w["target"] - cal_t),
                     }
                 )
 
@@ -103,6 +139,7 @@ def generate_joint_teacher_labels(
                 "sample_id": req.sample_id,
                 "predicted": int(full["predicted"]),
                 "predicted_prompt": tp,
+                "c_scale": scale,
                 "units": [[int(a), int(b)] for a, b in units],
                 "unit_drops": unit_drops,
                 "windows": windows,
