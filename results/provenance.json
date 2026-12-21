@@ -45,6 +45,16 @@
     "results/tables/table5_pplx_locate_comparison.json": {
       "scope": "System-level paradigm comparison on pplx-decider-flash-v1.3 comparing 1-forward zero-human linear probes (Single64 / Multi3) against the model's native 2-forward supervised locate-span head (LoRA + SpanHead) across fresh_320, replica_320, ContractNLI, and Evidence Inference.",
       "probe_weights_redistributed": false
+    },
+    "results/tables/table6_domain_finetuned_fp8.json": {
+      "scope": "Downstream domain fine-tuned Chinese content-safety generalization on Elephant1 (Qwen3.5-9B, block_bidirectional + slot_lm, TorchAO FP8 W8A8) using a dual-track evaluation: Track A natural long texts (206 held-out), Track B disjoint synthetic normal+abnormal needle sets (247 single + 120 multi), and >2048-token sliding-window slice (67 detected).",
+      "dataset_redistributed": false,
+      "probe_weights_redistributed": false,
+      "binary_aggregation": "pred != normal (p_abnormal = 1 - p_normal)",
+      "reusable_utilities": [
+        "src/attribution/data/zh_units.py",
+        "examples/build_synthetic_needle_eval.py"
+      ]
     }
   },
   "cross_backbone_validation": {
@@ -56,5 +66,13 @@
     "reference_adapters": "examples/cross_backbone_adapters/",
     "weights_redistributed": false,
     "note": "Shipped probe manifests under weights/ target GS1-9B only. Cross-backbone probes were refitted independently on each target backbone using the controlled 1k automatic pool (zero human evidence labels) and c_scale calibration."
+  },
+  "domain_finetuned_validation": {
+    "model": "Elephant1 (Qwen3.5-9B FP8 W8A8, domain fine-tuned)",
+    "table": "results/tables/table6_domain_finetuned_fp8.json",
+    "analysis_doc": "docs/analysis/domain_finetuned_generalization.md",
+    "dataset_redistributed": false,
+    "weights_redistributed": false,
+    "recommended_recipe": "C_A768 + JL (rich_ca768, k=8, joint supervision) + Multi3"
   }
 }

@@ -184,6 +184,21 @@ print(res.predicted_option, res.status, [(s.source, s.span, s.text) for s in res
 | **`JL + Multi3` *（本项目）*** | **1** | **零人工标注** | 59–64 | **+8.88 / +11.64** | **57.5% / 41.5%** | 49.3% / **67.0%** |
 | **`C_A768+JL + Multi3` *（本项目）*** | **1** | **零人工标注** | 59–64 | **+9.31 / +11.56** | 56.6% / 38.4% | 49.7% / **67.7%** |
 
+### 表六　下游领域微调与 FP8 量化中文长文泛化（`Elephant1`）
+
+为验证方法在真实业务微调模型上的落地泛化，我们在 **`Elephant1`**（领域微调 Qwen3.5-9B，`block_bidirectional` + 7 分类 `slot_lm`，**TorchAO FP8 W8A8**）上执行同一套 1 次前向、零人工标注流程，按业务二元异常口径（`pred != "正常"`，`c_scale_abnormal = 3.8125`）评测。探针**仅在自然长文池（370 训练 / 92 开发）上拟合**，同时评测冻结自然长文（Track A）与源样本严格互斥的“正常+非正常”拼接长文（Track B，携带精确真值区间）；私有业务原文与业务探针权重不对外分发：
+
+| 评测轨道 | 方法（默认 `B = 64`） | `J ↑` | `flip_to_normal ↑` | `keep_abnormal ↑` | `Char F1 / FullCov ↑` |
+|---|---|---:|---:|---:|---:|
+| **Track A：自然长文**（`n = 206`） | `random` / `eq_ca`（M3） | -1.10 / -0.04 | 6.3% / 20.4% | 49.0% / 79.6% | — |
+| **Track A：自然长文**（`n = 206`） | `J3` / `C_A768` / `JL`（M3） | 0.53 / 0.72 / 0.74 | 26.7% / 32.0% / 30.1% | 90.3% / 94.7% / 94.7% | — |
+| **Track A：自然长文**（`n = 206`） | **`C_A768+JL + Multi3`**（`B=64` / `B=128`） | **0.89** / **1.10** | **34.0%** / **41.8%** | **94.7%** / **97.6%** | — |
+| **Track B-1：单点拼接**（`n = 247`，6 类均衡） | `random` / **`C_A768+JL + Multi3`** | -2.11 / **3.20** *（3.38 S64）* | 15.4% / **99.6%** | 13.8% / **96.8%** *（98.4% S64）* | 0.085 / **0.521（100.0%）** |
+| **Track B-2：多点分散拼接**（`n = 120`，2–3 段） | `C_A768+JL + Single` / **`Multi3`** | 1.25 / **3.41** | 38.3% / **98.3%** | 97.5% / **100.0%** | 0.351（0%） / **0.683（84.2%）** |
+| **超长滑窗（`> 2048` tok）**（`n = 67`） | **`JL + Multi3`**（`B=64` / `B=128`） | **0.47** / **0.59** | **19.4%** / **22.4%** | **92.5%** / **97.0%** | — |
+
+**结论**：综合表四至表六，**`C_A768 + JL`（`--mode joint --feature-mode rich_ca768 --two-block-k 8`）+ `Multi3`** 是跨骨干与自定义业务域最稳健的纯自动推荐路线（Track A 上 `JL_m3 - eq_ca_m3 = +0.78 [+0.61, +0.95]`，Track B-2 上 `Multi3 - Single = +1.77 [+1.53, +2.01]`）。完整分析见 [`docs/analysis/domain_finetuned_generalization.md`](docs/analysis/domain_finetuned_generalization.md)；本仓库同步收录了通用中文分句器（`attribution.data.zh_units.split_zh_units`）与脱敏版合成定位集构造工具（[`examples/build_synthetic_needle_eval.py`](examples/build_synthetic_needle_eval.py)）。
+
 ---
 
 ## 5. 自定义训练、文档索引与许可
@@ -197,6 +212,7 @@ print(res.predicted_option, res.status, [(s.source, s.span, s.text) for s in res
 - [`docs/data_and_licensing.md`](docs/data_and_licensing.md) — 外部数据来源、去重规则与不分发原始正文说明
 - [`docs/analysis/controlled_ablation.md`](docs/analysis/controlled_ablation.md) — 完整受控消融数据（特征 × 监督 & 打分 × 解码）
 - [`docs/analysis/cross_backbone_generalization.md`](docs/analysis/cross_backbone_generalization.md) — 跨模型方法泛化（表四）、纯因果 `C512` 诊断与原生 `locate-span` 范式对照（表五）
+- [`docs/analysis/domain_finetuned_generalization.md`](docs/analysis/domain_finetuned_generalization.md) — `Elephant1`（FP8 W8A8 微调中文审核模型）双轨泛化验证与超长滑窗分析（表六）
 - [`examples/cross_backbone_adapters/`](examples/cross_backbone_adapters/) — `karpo-12B`、`StartLux-9B`、`pplx-4B` 的冻结参考适配器实现
 - [`docs/analysis/equal_weight_and_steps.md`](docs/analysis/equal_weight_and_steps.md) 与 [`docs/analysis/negative_results_and_limits.md`](docs/analysis/negative_results_and_limits.md) — 训练轨迹、位置偏差与失败分析
 

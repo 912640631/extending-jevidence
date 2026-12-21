@@ -24,3 +24,7 @@ To avoid cherry-picking best batches, we summarize key negative or nuanced findi
 5. **Known engineering & input limits**:
    - `units` decoding requires meaningful short units (sentences/clauses); raw newline splits on long-paragraph documents (e.g., Evidence Inference) perform poorly compared to budgeted token windows.
    - Confidence thresholding cannot reliably separate answerable from unanswerable/empty-evidence items; observable no-evidence option detection (`empty_policy="flag"`) is used instead.
+
+6. **Local-trigger vs. document-diffuse violations on domain long texts (`Table 6`, `Elephant1`)**:
+   - On real Chinese content-safety long texts (`test_natural_long`, `B=64`), training-free `equal_weight_ca` degrades substantially (`J = -0.04`, `flip_to_normal = 20.39%`) even though it performs strongly on clean synthetic insertions (`flip_to_normal = 96.76%`). Automatic `C_A768 + JL` fitting is required for real noisy long texts (`J = +0.89` at `B=64`, `+1.10` at `B=128`).
+   - Across natural categories (`JL + Multi3`, `B=64`), locally triggered violations (`illegal_content`) flip back to `normal` at `62.07%` when 64 tokens are deleted, whereas document-diffuse essays (`political`, `harmful_values`) retain high sufficiency (`96.8%–97.4%` `keep_abnormal`) but lower single-budget deletion flip (`20.5%–22.6%`) because redundant cues persist elsewhere in the document.

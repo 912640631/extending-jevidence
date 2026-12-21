@@ -22,6 +22,7 @@ Because upstream datasets carry heterogeneous licenses (including `restricted` a
 | ContractNLI | <https://stanfordnlp.github.io/contract-nli/> | Auto teacher inputs (500), optional HUM training, Table 3 excerpt test (`NotMentioned` treated as empty evidence) |
 | Evidence Inference 2.0 | <https://evidence-inference.ebm-nlp.com/download/> | Auto teacher inputs (500), optional HUM training, Table 3 excerpt test, fresh/replica medical tasks |
 | ERASER (MultiRC) | <https://www.eraserbenchmark.com/> | Optional HUM training (sentence-level supervision) |
+| Proprietary Chinese Content-Safety Eval (`Elephant1`, Table 6) | *Internal / not redistributed* | Aggregated metrics only (`results/tables/table6_domain_finetuned_fp8.json`); raw texts, per-sample excerpts, and domain-fitted probe weights are excluded |
 
 ## 3. Deduplication & Split Hygiene
 

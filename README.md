@@ -184,6 +184,21 @@ On identical decision-correct items of `pplx-decider-flash-v1.3`, we compare 1-f
 | **`JL + Multi3` *(ours)*** | **1** | **Zero** | 59–64 | **+8.88 / +11.64** | **57.5% / 41.5%** | 49.3% / **67.0%** |
 | **`C_A768+JL + Multi3` *(ours)*** | **1** | **Zero** | 59–64 | **+9.31 / +11.56** | 56.6% / 38.4% | 49.7% / **67.7%** |
 
+### Table 6: Domain Fine-Tuned Chinese Long-Text & FP8 Generalization (`Elephant1`)
+
+To validate downstream deployment beyond English general-purpose BF16 benchmarks, we ran the same 1-forward zero-human-label pipeline on **`Elephant1`** (domain fine-tuned Qwen3.5-9B, `block_bidirectional` + 7-way `slot_lm`, **TorchAO FP8 W8A8**) under a binary anomaly criterion (`pred != normal`, `c_scale_abnormal = 3.8125`). Probes are fitted **only on the natural long-text pool** (370 train / 92 dev) and evaluated on both natural long texts (Track A) and disjoint synthetic normal+abnormal needle sets with exact `gold_spans` (Track B); proprietary texts and domain probe weights are not redistributed:
+
+| Evaluation Track | Method (`B = 64` unless noted) | `J ↑` | `flip_to_normal ↑` | `keep_abnormal ↑` | `Char F1 / FullCov ↑` |
+|---|---|---:|---:|---:|---:|
+| **Track A: Natural Long Texts** (`n = 206`) | `random` / `eq_ca` (M3) | -1.10 / -0.04 | 6.3% / 20.4% | 49.0% / 79.6% | — |
+| **Track A: Natural Long Texts** (`n = 206`) | `J3` / `C_A768` / `JL` (M3) | 0.53 / 0.72 / 0.74 | 26.7% / 32.0% / 30.1% | 90.3% / 94.7% / 94.7% | — |
+| **Track A: Natural Long Texts** (`n = 206`) | **`C_A768+JL + Multi3`** (`B=64` / `B=128`) | **0.89** / **1.10** | **34.0%** / **41.8%** | **94.7%** / **97.6%** | — |
+| **Track B-1: Single-Needle** (`n = 247`, 6 cats) | `random` / **`C_A768+JL + Multi3`** | -2.11 / **3.20** *(3.38 S64)* | 15.4% / **99.6%** | 13.8% / **96.8%** *(98.4% S64)* | 0.085 / **0.521 (100.0%)** |
+| **Track B-2: Multi-Needle** (`n = 120`, 2–3 spans) | `C_A768+JL + Single` / **`Multi3`** | 1.25 / **3.41** | 38.3% / **98.3%** | 97.5% / **100.0%** | 0.351 (0%) / **0.683 (84.2%)** |
+| **Sliding Window (`> 2048` tok)** (`n = 67`) | **`JL + Multi3`** (`B=64` / `B=128`) | **0.47** / **0.59** | **19.4%** / **22.4%** | **92.5%** / **97.0%** | — |
+
+**Takeaway**: Combined with Tables 4–5, **`C_A768 + JL` (`--mode joint --feature-mode rich_ca768 --two-block-k 8`) + `Multi3`** is the recommended pure-automatic recipe for cross-backbone and custom-domain refitting (`JL_m3 - eq_ca_m3 = +0.78 [+0.61, +0.95]` on Track A; `Multi3 - Single = +1.77 [+1.53, +2.01]` on Track B-2). Full details are in [`docs/analysis/domain_finetuned_generalization.md`](docs/analysis/domain_finetuned_generalization.md); reusable Chinese unit splitting (`attribution.data.zh_units.split_zh_units`) and the generic synthetic needle builder ([`examples/build_synthetic_needle_eval.py`](examples/build_synthetic_needle_eval.py)) are included.
+
 ---
 
 ## 5. Custom Training, Docs & License
@@ -197,6 +212,7 @@ To train an automatic probe on your own JSONL data (zero human labels):
 - [`docs/data_and_licensing.md`](docs/data_and_licensing.md) — External datasets, deduplication rules & why raw texts are excluded
 - [`docs/analysis/controlled_ablation.md`](docs/analysis/controlled_ablation.md) — Complete Feature × Supervision & Scoring × Decoding tables
 - [`docs/analysis/cross_backbone_generalization.md`](docs/analysis/cross_backbone_generalization.md) — Cross-backbone validation (Table 4), `C512` causal diagnostics & `locate-span` comparison (Table 5)
+- [`docs/analysis/domain_finetuned_generalization.md`](docs/analysis/domain_finetuned_generalization.md) — Downstream Chinese fine-tuned FP8 generalization on `Elephant1` (Table 6), dual-track evaluation & sliding-window slice
 - [`examples/cross_backbone_adapters/`](examples/cross_backbone_adapters/) — Frozen reference `BackboneProtocol` adapters for `karpo-12B`, `StartLux-9B`, and `pplx-4B`
 - [`docs/analysis/equal_weight_and_steps.md`](docs/analysis/equal_weight_and_steps.md) & [`docs/analysis/negative_results_and_limits.md`](docs/analysis/negative_results_and_limits.md) — Step trajectory, position bias & failure modes
 

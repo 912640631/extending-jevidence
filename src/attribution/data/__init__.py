@@ -24,4 +24,6 @@ __all__ = [
     "load_split_records",
     "normalize_request",
     "save_jsonl",
+    "split_zh_units",
 ]
+from .zh_units import split_zh_units
