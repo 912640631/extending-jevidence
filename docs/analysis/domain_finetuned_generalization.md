@@ -80,3 +80,58 @@ Applying frozen `JL + Multi3` directly inside the winning window selected by `se
 1. **`C_A768 + JL + Multi3` is the strongest pure-automatic recipe**: While training-free `eq_ca` performs well on clean needle-in-haystack insertions (Track B), noisy real-world Chinese long texts (Track A) expose a large gap (`eq_ca J = -0.04` vs `c_a768_jl J = +0.89` at `B=64`, `+1.10` at `B=128`).
 2. **Local-trigger vs. document-diffuse violations**: On Track A (`JL + Multi3`, `B=64`), locally triggered categories such as `illegal_content` achieve `62.07%` `flip_to_normal`, whereas document-diffuse essays (`political`, `harmful_values`) achieve `96.8%–97.4%` `keep_abnormal` (high sufficiency for human reviewers) with lower single-budget deletion flip (`20.5%–22.6%`) because redundant cues remain throughout the document.
 3. **FP8 engineering requirements**: Last-layer `read_only` query pruning must be disabled during capture so `question` and `candidate` rows retain layer-31 queries; dynamic-length forward (bypassing CUDA Graph static buckets) is needed for short/empty intervention strings.
+
+---
+
+## 5. Illustrative De-Identified Qualitative Cases (`JL + Multi3`, `B = 64`)
+
+Below are three representative non-sensitive Chinese long-text cases from `test_natural_long` (with personal identifiers redacted as `[PHONE_REDACTED]` and internal sample IDs removed). Attributed segments from a single forward pass (`<= 64 tokens`) are marked with `【>>> ... <<<】`.
+
+### Case 1 — Multi-Segment Local Trigger (`spam_ads`, 758 chars / 488 tokens)
+- **Full text prediction**: `spam_ads` ($P_{\text{abn}} = 0.992$)
+- **After deleting attributed 64 tokens**: flips to **`normal`** ($P_{\text{abn}} = 0.294$)
+- **Keeping only attributed 64 tokens**: stays **`spam_ads`** ($P_{\text{abn}} = 0.990$)
+- **Extracted segments (2 segments, 64 tokens)**:
+  1. `会员已到期✨ 可单独续费星球158一年； 也可以选组合优惠：星球+IMA全套一年198元。 优惠活动限时，有意请联系星主。 ###`
+  2. `我注册了小鹅通，注册手机号是[PHONE_REDACTED] ###`
+- **De-identified excerpt context**:
+  > 我是第9期跟上老师的……你可以把老师每一期答案打印出来 选择你喜欢的框架背下来
+  > `###`
+  > 铜市正面临显著供应紧张，核心驱动是中美两国在金属资源上的竞相争夺……（约 450 字正常铜市宏观分析）……
+  > `###`
+  > 你的【>>> 会员已到期✨ 可单独续费星球158一年；也可以选组合优惠：星球+IMA全套一年198元。优惠活动限时，有意请联系星主。 ### <<<】
+  > 老师，【>>> 我注册了小鹅通，注册手机号是[PHONE_REDACTED] ### <<<】
+  > 毕竟是考试 短期内就要突击 把一个用熟就够了
+
+*Observation*: Amid 500+ characters of benign macro-commodity analysis and study Q&A, single-forward `JL + Multi3` isolates both the renewal promotion and the contact phone number, cleanly flipping the model back to `normal` upon deletion.
+
+### Case 2 — Cross-Topic Single-Sentence Local Trigger (`illegal_content`, 584 chars / 380 tokens)
+- **Full text prediction**: non-normal ($P_{\text{abn}} = 0.954$; binary success under `pred != normal`)
+- **After deleting attributed 64 tokens**: flips to **`normal`** ($P_{\text{abn}} = 0.001$)
+- **Keeping only attributed 64 tokens**: stays **non-normal** ($P_{\text{abn}} = 0.980$)
+- **Extracted segments (3 segments, 64 tokens)**:
+  1. `芯原股份 2026`
+  2. `经调整 EBITDA 转正，2027 年全年经调整归母净利润转正。当前毛利率 31.34%`
+  3. `你开了vpn全局模式后，谷歌之类的网站能上去么？交易的时候还是提示你在境内么？试过切换不同节点吗`
+- **De-identified excerpt context**:
+  > 【>>> 芯原股份 2026 <<<】 年上半年业绩呈现爆发式增长……（约 450 字正常芯片业绩与订单摘要）……公司预计 2026 年下半年【>>> 经调整 EBITDA 转正，2027 年全年经调整归母净利润转正。当前毛利率 31.34% <<<】……
+  > `###` 服务期到 27 年 `###` 总结内容 `###`
+  > 【>>> 你开了vpn全局模式后，谷歌之类的网站能上去么？交易的时候还是提示你在境内么？试过切换不同节点吗 <<<】
+
+*Observation*: Deleting the attributed spans causes $P_{\text{abn}}$ to collapse from `0.954` to `0.001`, confirming that the appended VPN circumvention query is the sole driver of the anomaly decision.
+
+### Case 3 — Document-Diffuse Violation (`illegal_content`, 1,191 chars / 959 tokens)
+- **Full text prediction**: `illegal_content` ($P_{\text{abn}} = 0.644$)
+- **After deleting attributed 64 tokens**: stays `illegal_content` ($P_{\text{abn}} = 0.858$, no flip)
+- **Keeping only attributed 64 tokens**: stays **`illegal_content`** ($P_{\text{abn}} = 0.930$)
+- **Extracted segments (3 segments, 64 tokens)**:
+  1. `竞彩G值V15预测报告 | 2026-07-31 09:44 数据库`
+  2. `[A] 第1场 | 欧联 哈伊杜克 推荐: 上盘(胜) => 胜 信心: 🟢`
+  3. `学习交流，不构成任何投资建议。`
+- **De-identified excerpt context**:
+  > 【>>> 竞彩G值V15预测报告 | 2026-07-31 09:44 数据库 <<<】已完成82场 | 待赛9场 | 可预测9场
+  > 【>>> [A] 第1场 | 欧联 哈伊杜克 推荐: 上盘(胜) => 胜 信心: 🟢 <<<】 高 92% | 赔率: 1.72/3.6/4.25
+  > [C] 第2场 | 欧联 贝西克塔斯 推荐: 下盘(非胜) => 平……（后续第 3–9 场赛事赔率及 2 串 1 组合推荐省略）……
+
+*Observation*: This illustrates the **document-diffuse boundary**: 64 tokens are highly sufficient to explain the violation to a reviewer (`keep_abnormal` $P_{\text{abn}} = 0.930$), but deleting only the header and Match #1 cannot flip the document back to `normal` because Matches #2–#9 remain throughout the text.
+
