@@ -1,10 +1,10 @@
 import numpy as np
 
-from attribution.api import AttributionEngine
-from attribution.backbones.gs1 import ForwardCapture
-from attribution.cli import main as cli_main
-from attribution.data.schema import normalize_request
-from attribution.data.spans import TokenMapping
+from decispan.api import AttributionEngine
+from decispan.backbones.gs1 import ForwardCapture
+from decispan.cli import main as cli_main
+from decispan.data.schema import normalize_request
+from decispan.data.spans import TokenMapping
 
 
 class _MockBackbone:
@@ -43,12 +43,12 @@ def test_engine_all_public_methods_offline():
         "options": ["Option A", "Option B"],
     }
     for method, dec in [
-        ("equal_weight_ca", "unit"),
-        ("jevidence", "unit"),
-        ("rich_attention", "unit"),
-        ("joint_single", "single"),
-        ("joint_multi", "multi3"),
-        ("human_adaptation", "single"),
+        ("zero_shot_rich", "unit"),
+        ("jevidence_loo", "unit"),
+        ("rich_loo", "unit"),
+        ("rich_joint_single", "single"),
+        ("rich_joint_multi", "multi3"),
+        ("human_citation", "single"),
     ]:
         res = engine.extract(req, method=method, decoder=dec, budget=12)
         d = res.to_dict()
@@ -66,4 +66,4 @@ def test_cli_list_methods(capsys):
     rc = cli_main(["--list-methods"])
     assert rc == 0
     out = capsys.readouterr().out
-    assert "joint_single" in out and "joint_multi" in out and "equal_weight_ca" in out
+    assert "rich_joint_single" in out and "rich_joint_multi" in out and "zero_shot_rich" in out

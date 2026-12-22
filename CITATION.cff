@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+message: "If you use this software or methodology in your research, please cite it as below."
+title: "DeciSpan: Single-Forward, Zero-Human-Label Decision Attribution and Evidence Span Extraction"
+type: software
+version: 0.2.0
+date-released: 2026-12-22
+license: Apache-2.0
+authors:
+  - name: "The DeciSpan Contributors"
+keywords:
+  - decision attribution
+  - evidence extraction
+  - linear probes
+  - attention interpretability
+  - structured decision models

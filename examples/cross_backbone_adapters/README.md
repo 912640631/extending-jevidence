@@ -1,7 +1,7 @@
 # Reference Cross-Backbone Adapters
 
 This directory contains **frozen, path-agnostic reference implementations** of
-`attribution.backbones.BackboneProtocol` used to produce the cross-backbone
+`decispan.backbones.BackboneProtocol` used to produce the cross-backbone
 validation results in **Table 4** and **Table 5**
 ([`docs/analysis/cross_backbone_generalization.md`](../../docs/analysis/cross_backbone_generalization.md)).
 
@@ -12,7 +12,7 @@ validation results in **Table 4** and **Table 5**
 > - **Cross-backbone probe weights are not redistributed.** Shipped manifests
 >   under `weights/` target `GS1-9B` only. To run learned probes on another
 >   backbone, refit a linear probe with zero human labels using the 4-step
->   automatic pipeline below (or use the training-free `equal_weight_ca` route).
+>   automatic pipeline below (or use the training-free `zero_shot_rich` route).
 
 ## Adapters Included
 
@@ -23,7 +23,7 @@ validation results in **Table 4** and **Table 5**
 | `pplx_decider.py` | `PplxDeciderBackbone` | `pplx-decider-flash-v1.3` | Qwen3.5 4B (`24 linear + 8 full`, non-causal + native `locate-span`) | `pplx_decider` (`Apache-2.0`, gated/private HF repo) |
 
 Each adapter reuses the zero-dependency helpers in
-`attribution.backbones.capture_utils` (`probs_rows`, `group_memory`,
+`decispan.backbones.capture_utils` (`probs_rows`, `group_memory`,
 `build_token_mapping_from_offsets`, `aggregate_capture_to_units`) and performs
 lazy imports of upstream packages inside `__init__`.
 
@@ -59,7 +59,7 @@ python scripts/train_probe.py \
   --name karpo_jl_ca768 --output outputs/karpo_jl_ca768.json
 
 # 4. Run single-forward span attribution with the refitted probe
-gs1-attr examples/sample_requests.jsonl \
+decispan examples/sample_requests.jsonl \
   --backbone cross_backbone_adapters.karpo_gemma:KarpoGemmaBackbone \
   --probe outputs/karpo_jl_ca768.json --decoder multi3 --budget 64
 ```

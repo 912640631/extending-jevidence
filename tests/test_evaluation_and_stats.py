@@ -1,10 +1,10 @@
 import numpy as np
 
-from attribution.evaluation.attribution import aggregate_behavior_rows, per_question_pearson, question_q_score
-from attribution.evaluation.char_metrics import char_span_f1, evaluate_char_groups
-from attribution.evaluation.stats import cluster_bootstrap_mean, paired_bootstrap_diff
-from attribution.evaluation.units import auroc, hit_at, question_metrics, recall_at
-from attribution.supervision.interventions import build_delete_retain_texts, compute_behavior_metrics
+from decispan.evaluation.attribution import aggregate_behavior_rows, per_question_pearson, question_q_score
+from decispan.evaluation.char_metrics import char_span_f1, evaluate_char_groups
+from decispan.evaluation.stats import cluster_bootstrap_mean, paired_bootstrap_diff
+from decispan.evaluation.units import auroc, hit_at, question_metrics, recall_at
+from decispan.supervision.interventions import build_delete_retain_texts, compute_behavior_metrics
 
 
 def test_unit_and_attribution_metrics():

@@ -23,10 +23,12 @@ Before publishing, two controlled experiments were completed (2026-12-18) to cle
 
 ## 2. Control 2 (`score_decode` + `replica`): Scoring vs. Decoding
 
-**Protocol**: Four frozen scorers (`J3`, `C_A768`, `JL-B`, `Both_G`) evaluated uniformly across `Unit`, `Single64`, and `Multi3` (budget ≤ 64) plus same-budget `random`, `head`, and `tail` controls on **fresh 320** held-out documents (8 tasks × 40 docs) and independently replicated on **replica 320** (320 additional held-out docs). Token-to-unit overlap aggregation matched existing unit outputs, and the Single64/Multi3 decoder matched historical R4 windows `328/328` exactly.
+**Protocol**: Four frozen scorers (`J3`, `C_A768`, `JL-B`, `Both_G`) evaluated uniformly across `Unit`, `Single64`, and `Multi3` (budget ≤ 64) plus same-budget `random`, `head`, and `tail` controls on **fresh 320** held-out documents (8 tasks × 40 docs) and independently replicated on **replica 320** (320 additional held-out docs). Token-to-unit overlap aggregation matched existing unit outputs, and the Single64/Multi3 decoder matched frozen reference windows `328/328` exactly.
 
 | Method | Fresh 320 J ↑ | Fresh N ↑ | Fresh D ↓ | Replica 320 J ↑ | Replica N ↑ | Replica D ↓ |
 |---|---:|---:|---:|---:|---:|---:|
+| Zero-Shot RichAttn (`zero_shot_rich`) Single64 | 1.138 | 1.329 | 0.891 | 3.395 | 1.536 | 0.883 |
+| Zero-Shot RichAttn (`zero_shot_rich`) Multi3 | 8.606 | 1.725 | 0.376 | 9.102 | 1.928 | 0.547 |
 | J3 Single64 | 1.446 | 1.358 | 0.969 | 2.941 | 1.471 | 0.910 |
 | J3 Multi3 | 4.561 | 1.589 | 0.811 | 6.186 | 1.829 | 0.890 |
 | C_A768 Single64 | **5.785** | 1.634 | 0.567 | 6.622 | 1.674 | 0.539 |
@@ -34,6 +36,8 @@ Before publishing, two controlled experiments were completed (2026-12-18) to cle
 | JL-B Single64 | 5.205 | 1.575 | 0.549 | **6.754** | 1.657 | 0.542 |
 | **JL-B Multi3** | **11.975** | **2.050** | **0.139** | **13.157** | **2.205** | **0.191** |
 | Both_G Single64 (ref) | 4.606 | 1.579 | 0.642 | 5.751 | 1.614 | 0.636 |
+| **RichAttn + Auto-Joint (`rich_joint_single`, default)** | 5.409 | 1.622 | 0.571 | 6.645 | 1.653 | 0.551 |
+| **RichAttn + Auto-Joint (`rich_joint_multi`, default)** | 11.132 | 1.963 | 0.165 | 12.958 | 2.212 | 0.224 |
 | Both_G Multi3 (ref) | 10.433 | 1.910 | 0.228 | 12.693 | 2.168 | 0.222 |
 | Control: Random | -11.457 | 0.563 | 1.868 | -12.289 | 0.581 | 1.966 |
 | Control: Head | -8.758 | 0.692 | 1.657 | -12.468 | 0.535 | 1.949 |
@@ -41,5 +45,5 @@ Before publishing, two controlled experiments were completed (2026-12-18) to cle
 
 **Takeaways**:
 1. **Decoding gain is independent and robust**: `Multi3 - Single64` is strongly positive across all 4 scorers in both batches (`+3.115` to `+6.770` fresh; `+3.245` to `+6.942` replica; all 95% CIs exclude 0).
-2. **`JL-B` unifies Single64 and Multi3 cleanly**: `JL-B Multi3` beats `Both_G Multi3` significantly on fresh (`+1.542 [+0.568, +2.521]`) and stays ahead on replica (`+0.464`), so the public release uses `JL-B` as the default scorer for both contiguous (`joint_single`) and distributed (`joint_multi`) extraction while retaining `Both_G` as a historical reference.
+2. **`JL-B` unifies Single64 and Multi3 cleanly**: `JL-B Multi3` beats `Both_G Multi3` significantly on fresh (`+1.542 [+0.568, +2.521]`) and stays ahead on replica (`+0.464`), and pairing the same `Auto-Joint` recipe with `RichAttn` (`rich_joint_768`) yields the unified public default for both contiguous (`rich_joint_single`) and distributed (`rich_joint_multi`) extraction across `GS1-9B`, cross-backbone models, and downstream domains (while retaining 512-dim `decision_joint` / `JL-B` for ablation and `Both_G` as a historical reference).
 3. **Batch variance disclosed**: `JL-B Multi3` leads `C_A768 Multi3` significantly on fresh (`+1.933`), whereas both tie closely on replica (`13.157` vs `13.042`). On Single64, `C_A768` and `JL-B` tie within confidence intervals on both batches.

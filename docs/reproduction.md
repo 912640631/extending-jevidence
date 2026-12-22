@@ -30,20 +30,20 @@ export ATTR_OUTPUT_DIR=/path/to/outputs       # optional
 
 ```bash
 # List public methods (shows training-free / auto / human-adapted tags)
-gs1-attr --list-methods
+decispan --list-methods
 
-# Default contiguous span attribution (JL-B + Single64, zero human labels)
-gs1-attr examples/sample_requests.jsonl --method joint_single
+# Default contiguous span attribution (RichAttn + Auto-Joint + Single64, zero human labels)
+decispan examples/sample_requests.jsonl --method rich_joint_single
 
-# Distributed multi-segment decision attribution (same JL-B probe + Multi3)
-gs1-attr examples/sample_requests.jsonl --method joint_multi
+# Distributed multi-segment decision attribution (same RichAttn + Auto-Joint probe + Multi3)
+decispan examples/sample_requests.jsonl --method rich_joint_multi
 
-# Unit-level ranking with Rich Attention (C_A768) or training-free Equal-Weight
-gs1-attr examples/sample_requests.jsonl --method rich_attention --decoder unit
-gs1-attr examples/sample_requests.jsonl --method equal_weight_ca --decoder unit
+# Unit-level ranking with RichAttn + Auto-LOO or training-free Zero-Shot RichAttn
+decispan examples/sample_requests.jsonl --method rich_loo --decoder unit
+decispan examples/sample_requests.jsonl --method zero_shot_rich --decoder unit
 
-# Explicit opt-in Human Adaptation (JL+HUM@1.0)
-gs1-attr examples/sample_requests.jsonl --method human_adaptation
+# Explicit opt-in Human Citation Adaptation
+decispan examples/sample_requests.jsonl --method human_citation
 ```
 
 ## 3. Rebuilding an Automatic Probe on Custom Tasks (Complete 4-Step Pipeline)
@@ -67,7 +67,7 @@ gs1-attr examples/sample_requests.jsonl --method human_adaptation
    python scripts/extract_features.py --input my_dev.jsonl --supervision outputs/my_dev_loo.jsonl \
      --mode loo --feature-mode rich_ca768 --two-block-k 8 --output cache/dev_loo.npz
    ```
-   *(For `--mode joint`, pass `--mode joint --feature-mode decision_c512` to both `generate_supervision.py`, `extract_features.py`, and `train_probe.py`.)*
+   *(For the default `--mode joint` recipe, pass `--mode joint --feature-mode rich_ca768 --two-block-k 8` to `generate_supervision.py`, `extract_features.py`, and `train_probe.py`.)*
 4. **Train and export a self-contained probe manifest** [CPU]:
    ```bash
    python scripts/train_probe.py --mode loo --train cache/train_loo.npz --dev cache/dev_loo.npz \
@@ -84,7 +84,7 @@ gs1-attr examples/sample_requests.jsonl --method human_adaptation
 
 To apply this pipeline to another decision backbone (without modifying core package dependencies):
 
-1. **Implement `attribution.backbones.BackboneProtocol`** (`total_heads`, `full_layers`, `identity()`, `predict_logits()`, `forward_capture()`), reusing the zero-dependency helpers in `attribution.backbones.capture_utils` (`probs_rows`, `group_memory`, `build_token_mapping_from_offsets`, `aggregate_capture_to_units`).
+1. **Implement `decispan.backbones.BackboneProtocol`** (`total_heads`, `full_layers`, `identity()`, `predict_logits()`, `forward_capture()`), reusing the zero-dependency helpers in `decispan.backbones.capture_utils` (`probs_rows`, `group_memory`, `build_token_mapping_from_offsets`, `aggregate_capture_to_units`).
    - Frozen, path-agnostic reference implementations for `karpo-decision-12B`, `StartLux-Decision-v1-9B`, and `pplx-decider-flash-v1.3` are provided in [`examples/cross_backbone_adapters/`](../examples/cross_backbone_adapters/).
 2. **Generate scale-calibrated automatic supervision** on a ~1k automatic training pool (using `--c-scale-dev` to compute the backbone's median log-odds margin on your dev split):
    ```bash
@@ -108,7 +108,21 @@ To apply this pipeline to another decision backbone (without modifying core pack
    ```
 4. **Run single-forward inference** using `--backbone` and `--probe`:
    ```bash
-   gs1-attr examples/sample_requests.jsonl \
+   decispan examples/sample_requests.jsonl \
      --backbone my_pkg.my_adapter:MyBackbone --model-dir /path/to/checkpoint \
      --probe outputs/my_jl_probe.json --decoder multi3 --budget 64
    ```
+
+## Terminology and Artifact ID Mapping
+
+The README uses self-explanatory public names (`RichAttn`, `RoleAttn`, `TwoBlock`, `Auto-LOO`, `Auto-Joint`). Machine-readable result tables (`results/tables/*.json`) and weight manifests (`weights/*.json`) preserve historical experiment keys for exact reproducibility:
+
+| Public Term | CLI `--method` | Weight / Feature Key | Internal Table Key(s) |
+|---|---|---|---|
+| `Zero-Shot RichAttn` | `zero_shot_rich` | `rich_ca768` (`ones`) | `eq_ca`, `equal_weight_ca`, `zero_shot_rich` |
+| `TwoBlock + Auto-LOO` | `jevidence_loo` | `weights/jevidence_loo_256.json` (`two_block`) | `J3`, `two_block` |
+| `RoleAttn + Auto-LOO` | `decision_loo` | `weights/decision_loo_512.json` (`decision_c512`) | `C512` (LOO) |
+| `RichAttn + Auto-LOO` | `rich_loo` | `weights/rich_loo_768.json` (`rich_ca768`) | `C_A768`, `C_A_K8` (LOO) |
+| `RoleAttn + Auto-Joint` | `decision_joint` | `weights/decision_joint_512.json` (`decision_c512`) | `JL`, `JL-B`, `C512+JL` |
+| `RichAttn + Auto-Joint` *(default)* | `rich_joint_single` / `rich_joint_multi` | `weights/rich_joint_768.json` (`rich_ca768`) | `C_A768+JL`, `c_a768_jl`, `JL768` |
+| `Human Citation (Opt-In)` | `human_citation` | `weights/optional_human/human_citation_512.json` | `JL+HUM@1.0`, `human_citation` |

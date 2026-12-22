@@ -29,6 +29,6 @@ Because upstream datasets carry heterogeneous licenses (including `restricted` a
 All benchmark splits enforce strict document-level isolation with priority `test > dev > train`:
 1. Remove official upstream overlap lists first (`135 / 7` overlap entries).
 2. Remove exact normalized-text SHA256 duplicates (Unicode NFKC, lowercasing, punctuation/whitespace collapse).
-3. Remove near-duplicate documents whose word 5-gram Jaccard similarity reaches `>= 0.85` (for documents with `>= 10` words; `>= 0.80` for held-out R4/fresh/replica document locking).
+3. Remove near-duplicate documents whose word 5-gram Jaccard similarity reaches `>= 0.85` (for documents with `>= 10` words; `>= 0.80` for held-out Batch A / Batch B document locking).
 
-Reusable deduplication logic is provided in `attribution.data.splits.deduplicate_documents` and `scripts/prepare_data.py`.
+Reusable deduplication logic is provided in `decispan.data.splits.deduplicate_documents` and `scripts/prepare_data.py`.

@@ -1,16 +1,17 @@
 {
   "release_version": "0.2.0",
-  "generated_date": "2026-12-21",
+  "generated_date": "2026-12-22",
   "backbone": "GS1-9B (frozen, bf16, xml_decision template)",
   "tables": {
     "results/tables/table1_unit_attribution.json": {
       "probe_manifests": [
-        "weights/j3_two_block_k11.json",
-        "weights/c512_loo.json",
-        "weights/rich_ca768_k8.json",
-        "weights/jl_b_512.json"
+        "weights/jevidence_loo_256.json",
+        "weights/decision_loo_512.json",
+        "weights/rich_loo_768.json",
+        "weights/decision_joint_512.json",
+        "weights/rich_joint_768.json"
       ],
-      "training_free_entry": "equal_weight_ca (Step 0, ones(768))",
+      "training_free_entry": "zero_shot_rich (training-free ones(768))",
       "distinction": "J3/C512/C_A768 trained on 2,000 LOO questions; JL-B trained on 1,000 LOO + 500 ContractNLI + 500 Evidence Inference inputs. Use control1_feat_sup.json for strict apples-to-apples feature vs supervision ablation."
     },
     "results/tables/control1_feat_sup.json": {
@@ -18,17 +19,17 @@
     },
     "results/tables/table2_span_behavior.json": {
       "probe_manifests": [
-        "weights/j3_two_block_k11.json",
-        "weights/rich_ca768_k8.json",
-        "weights/jl_b_512.json",
-        "weights/both_g_512_ref.json"
+        "weights/jevidence_loo_256.json",
+        "weights/rich_loo_768.json",
+        "weights/decision_joint_512.json",
+        "weights/rich_joint_768.json"
       ],
-      "verification": "Token-to-unit overlap aggregation checked against unit outputs; Single64/Multi3 decoder verified 328/328 exact against historical R4 windows; independently replicated on replica_320."
+      "verification": "Token-to-unit overlap aggregation checked against unit outputs; Single64/Multi3 decoder verified 328/328 exact against frozen reference windows; independently replicated on replica_320."
     },
     "results/tables/table3_human_adaptation.json": {
       "probe_manifests": [
-        "weights/jl_b_512.json",
-        "weights/optional_human/hum_512.json"
+        "weights/decision_joint_512.json",
+        "weights/optional_human/human_citation_512.json"
       ],
       "scope": "Optional human-supervised adaptation kept separate from pure-automatic decision attribution."
     },
@@ -52,7 +53,7 @@
       "probe_weights_redistributed": false,
       "binary_aggregation": "pred != normal (p_abnormal = 1 - p_normal)",
       "reusable_utilities": [
-        "src/attribution/data/zh_units.py",
+        "src/decispan/data/zh_units.py",
         "examples/build_synthetic_needle_eval.py"
       ]
     }

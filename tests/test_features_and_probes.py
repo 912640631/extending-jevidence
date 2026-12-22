@@ -3,8 +3,8 @@ from pathlib import Path
 
 import numpy as np
 
-from attribution.config import resolve_paths
-from attribution.features import (
+from decispan.config import resolve_paths
+from decispan.features import (
     DECISION_DIM,
     RICH_DIM,
     TWO_BLOCK_DIM,
@@ -13,7 +13,7 @@ from attribution.features import (
     assemble_two_block,
     equal_weight_vector,
 )
-from attribution.probes.linear import LinearProbe, load_method_probe, load_probe_manifest, save_probe_manifest
+from decispan.probes.linear import LinearProbe, load_method_probe, load_probe_manifest, save_probe_manifest
 
 
 def test_feature_dimensions_and_diff():
@@ -46,18 +46,18 @@ def test_all_exported_manifests_and_zero_human_isolation(tmp_path):
         shutil.copy2(p, auto_only / p.name)
     assert not (auto_only / "optional_human").exists()
 
-    for m in ("equal_weight_ca", "jevidence", "c512_ablation", "rich_attention", "joint_single", "joint_multi", "both_g_ref"):
+    for m in ("zero_shot_rich", "jevidence_loo", "decision_loo", "rich_loo", "rich_joint_single", "rich_joint_multi", "decision_joint"):
         probe = load_method_probe(m, weights_dir=auto_only, configs_dir=paths.configs_dir)
         assert not probe.human_labels_used
         assert probe.dim in (256, 512, 768)
 
     # Human adaptation must succeed when optional_human exists, and raise FileNotFoundError when absent
-    hum_probe = load_method_probe("human_adaptation", weights_dir=paths.weights_dir, configs_dir=paths.configs_dir)
+    hum_probe = load_method_probe("human_citation", weights_dir=paths.weights_dir, configs_dir=paths.configs_dir)
     assert hum_probe.human_labels_used and hum_probe.dim == 512
 
     failed = False
     try:
-        load_method_probe("human_adaptation", weights_dir=auto_only, configs_dir=paths.configs_dir)
+        load_method_probe("human_citation", weights_dir=auto_only, configs_dir=paths.configs_dir)
     except FileNotFoundError:
         failed = True
     assert failed, "Expected FileNotFoundError when optional_human/ is removed"

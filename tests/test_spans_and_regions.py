@@ -1,8 +1,8 @@
 import numpy as np
 
-from attribution.data.schema import AllowedRegion, default_line_units, normalize_request
-from attribution.data.spans import StateSpans, TokenMapping
-from attribution.decoding.regions import build_token_runs, is_restricted_scope, merge_token_ranges
+from decispan.data.schema import AllowedRegion, default_line_units, normalize_request
+from decispan.data.spans import StateSpans, TokenMapping
+from decispan.decoding.regions import build_token_runs, is_restricted_scope, merge_token_ranges
 
 
 def test_state_spans_xml_escaping_roundtrip():

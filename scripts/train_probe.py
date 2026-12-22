@@ -13,9 +13,9 @@ from pathlib import Path
 
 import numpy as np
 
-from attribution.probes.joint_train import train_joint_linear_probe
-from attribution.probes.linear import save_probe_manifest
-from attribution.probes.loo_fit import fit_loo_linear_probe
+from decispan.probes.joint_train import train_joint_linear_probe
+from decispan.probes.linear import save_probe_manifest
+from decispan.probes.loo_fit import fit_loo_linear_probe
 
 
 def _load_loo_npz(path: Path) -> tuple[list[np.ndarray], list[np.ndarray]]:

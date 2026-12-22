@@ -21,7 +21,7 @@ def load_human_adaptation_artifact(path: str | Path) -> dict[str, Any]:
     if not p.exists():
         raise FileNotFoundError(
             f"Optional human adaptation artifact not found at {p}. "
-            "Use a pure-automatic method (e.g. 'joint_single', 'joint_multi', 'rich_attention') "
+            "Use a pure-automatic method (e.g. 'rich_joint_single', 'rich_joint_multi', 'rich_loo') "
             "or restore weights/optional_human/hum_512.json."
         )
     return json.loads(p.read_text(encoding="utf-8"))

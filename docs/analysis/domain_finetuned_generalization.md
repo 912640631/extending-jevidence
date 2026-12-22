@@ -2,7 +2,7 @@
 
 This note documents a downstream production-domain generalization study validating the pure-automatic `C_A768 + JL + Multi3` pipeline on **Elephant1**, a domain fine-tuned Chinese content-safety decision model quantized to **TorchAO FP8 W8A8**.
 
-> **Data & Weight Scope**: The underlying Chinese content-safety dataset and domain-fitted probe weights are proprietary and **are not redistributed** (`dataset_redistributed: false`, `probe_weights_redistributed: false`). Only aggregated metrics ([`results/tables/table6_domain_finetuned_fp8.json`](../../results/tables/table6_domain_finetuned_fp8.json)) and reusable generic utilities (`attribution.data.zh_units.split_zh_units`, `examples/build_synthetic_needle_eval.py`) are included in this release.
+> **Data & Weight Scope**: The underlying Chinese content-safety dataset and domain-fitted probe weights are proprietary and **are not redistributed** (`dataset_redistributed: false`, `probe_weights_redistributed: false`). Only aggregated metrics ([`results/tables/table6_domain_finetuned_fp8.json`](../../results/tables/table6_domain_finetuned_fp8.json)) and reusable generic utilities (`decispan.data.zh_units.split_zh_units`, `examples/build_synthetic_needle_eval.py`) are included in this release.
 
 ---
 
@@ -19,7 +19,8 @@ This note documents a downstream production-domain generalization study validati
 **Binary Anomaly Success Criterion**: In content-safety review, the 6 non-normal categories (`political`, `spam_ads`, `harmful_values`, `illegal_content`, `abuse`, `sexual_vulgar`) are used only for per-category breakdown; predicting **any non-normal class** (`pred != normal`) counts as a successful detection. Attribution targets and behavioral metrics therefore align directly with the binary anomaly decision:
 
 - $P_{\text{abn}} = 1 - P(\text{normal})$, $\text{margin}_{\text{abn}} = \max_{k \neq \text{normal}} \text{logit}(k) - \text{logit}(\text{normal})$, calibrated by dev-median `c_scale_abnormal = 3.8125`.
-- Business faithfulness metrics: **`flip_to_normal`** (fraction flipping back to `normal` when attributed spans are deleted) and **`keep_abnormal`** (fraction remaining non-normal when only attributed spans are kept), alongside standard `N / D / J` and paired document-clustered 95% CIs.
+- Business faithfulness metrics: **`flip_to_normal`** (fraction flipping back to `normal` when attributed spans are deleted) and **`keep_abnormal`** (fraction remaining non-normal when only attributed spans are kept), alongside `N / D_suf / J` and paired document-clustered 95% CIs.
+- **Sign convention note (`D_suf ↑` vs. `D ↓` in Tables 2/4/5)**: In this case study, normalized necessity is `N = (m_full - m_delete) / c_scale_abnormal` and normalized sufficiency is `D_suf = -(m_full - m_retain) / c_scale_abnormal` (higher = better retention, so `J = N + D_suf`). Tables 2/4/5 instead report raw sufficiency *loss* `D = m_full - m_retain` (lower = better, with `J = 10 · (N - D) / c`).
 
 **Stage 0 Adapter Verification**: On 10 diverse samples, `Elephant1Backbone` (disabling last-layer `read_only` query pruning and CUDA Graph static buckets for safe intervention runs) matched native `PackedInference` predictions **10/10** (`max_batch_prob_diff = 1.25e-2` under FP8 W8A8), with `0.00e+00` diff between single-forward prediction and attention capture, and safe `normal` prediction on empty strings.
 
@@ -40,7 +41,7 @@ Because real production long texts lack human-annotated evidence spans—and tai
 
 ### 3.1 Track A: Natural Long Texts (`test_natural_long`, `n = 206`)
 
-| Budget | Scorer | Decoder | `J ↑` | `N ↑` | `D ↑` | `flip_to_normal ↑` | `keep_abnormal ↑` |
+| Budget | Scorer | Decoder | `J ↑` | `N ↑` | `D_suf ↑` | `flip_to_normal ↑` | `keep_abnormal ↑` |
 |---|---|---|---:|---:|---:|---:|---:|
 | `B=64` | `random` | `single` | -1.10 | 0.10 | -1.20 | 6.31% | 49.03% |
 | `B=64` | `head` / `tail` | `single` | -0.75 / -1.04 | 0.24 / 0.12 | -0.99 / -1.16 | 15.05% / 8.25% | 59.71% / 48.06% |
@@ -58,8 +59,10 @@ Paired document-clustered 95% CIs at `B=64`: `JL_m3 - Random = +1.85 [+1.60, +2.
 | Split | Scorer + Decoder | `J ↑` | `flip_to_normal ↑` | `keep_abnormal ↑` | `Char F1 ↑` | `FullCov ↑` |
 |---|---|---:|---:|---:|---:|---:|
 | `test_synth_single` (247) | `random` (`single`) | -2.11 | 15.38% | 13.77% | 0.0849 | 17.00% |
+| `test_synth_single` (247) | `eq_ca` *(training-free)* + `multi3` | 3.07 | 96.76% | 95.55% | 0.5752 | 99.19% |
 | `test_synth_single` (247) | `c_a768_jl` + `single` | **3.38** | 98.38% | **98.38%** | **0.5757** | 99.19% |
 | `test_synth_single` (247) | `c_a768_jl` + `multi3` | 3.20 | **99.60%** | 96.76% | 0.5211 | **100.00%** |
+| `test_synth_multi` (120) | `eq_ca` *(training-free)* + `multi3` | 3.05 | 85.00% | **100.00%** | **0.7315** | 70.83% |
 | `test_synth_multi` (120) | `c_a768_jl` + `single` | 1.25 | 38.33% | 97.50% | 0.3509 | 0.00% |
 | `test_synth_multi` (120) | **`c_a768_jl` + `multi3`** | **3.41** | **98.33%** | **100.00%** | **0.6834** | **84.17%** |
 

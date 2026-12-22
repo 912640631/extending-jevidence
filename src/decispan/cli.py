@@ -12,7 +12,7 @@ from .probes.linear import load_methods_registry
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
-        prog="gs1-attr",
+        prog="decispan",
         description="Unit-level and span-level decision attribution on frozen decision backbones (default: GS1-9B).",
     )
     p.add_argument("input", type=Path, nargs="?", help="Input JSONL file (state, question, options).")
@@ -34,8 +34,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--device", default="cuda:0", help="Torch device (default: cuda:0).")
     p.add_argument(
         "--method",
-        default="joint_single",
-        help="Public method name (default: joint_single; see --list-methods).",
+        default="rich_joint_multi",
+        help="Public method name (default: rich_joint_multi; see --list-methods).",
     )
     p.add_argument(
         "--decoder",
@@ -47,7 +47,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--top-k-units", type=int, default=None, help="Optional Top-K cap for unit decoder.")
     p.add_argument("--empty-policy", default="flag", choices=["flag", "abstain", "always"])
     p.add_argument("--threshold", type=float, default=None, help="Optional confidence threshold.")
-    p.add_argument("--blend-lambda", type=float, default=None, help="Optional HUM blend weight (human_adaptation only).")
+    p.add_argument("--blend-lambda", type=float, default=None, help="Optional HUM blend weight (human_citation only).")
     p.add_argument("--output", type=Path, default=None, help="Optional output JSONL path (default: stdout).")
     return p
 

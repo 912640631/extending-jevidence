@@ -12,11 +12,11 @@ import argparse
 import json
 from pathlib import Path
 
-from attribution.backbones.base import load_backbone
-from attribution.data.splits import load_jsonl, save_jsonl
-from attribution.supervision.interventions import InterventionCache
-from attribution.supervision.loo import generate_loo_targets
-from attribution.supervision.teacher import estimate_margin_scale, generate_joint_teacher_labels
+from decispan.backbones.base import load_backbone
+from decispan.data.splits import load_jsonl, save_jsonl
+from decispan.supervision.interventions import InterventionCache
+from decispan.supervision.loo import generate_loo_targets
+from decispan.supervision.teacher import estimate_margin_scale, generate_joint_teacher_labels
 
 
 def main() -> int:

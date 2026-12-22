@@ -9,8 +9,8 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from attribution.api import AttributionEngine
-from attribution.backbones import (
+from decispan.api import AttributionEngine
+from decispan.backbones import (
     BackboneProtocol,
     ForwardCapture,
     aggregate_capture_to_units,
@@ -19,10 +19,10 @@ from attribution.backbones import (
     load_backbone,
     probs_rows,
 )
-from attribution.data.schema import default_line_units, normalize_request
-from attribution.probes.linear import LinearProbe, load_probe_manifest, save_probe_manifest
-from attribution.supervision.loo import generate_loo_targets
-from attribution.supervision.teacher import estimate_margin_scale, generate_joint_teacher_labels
+from decispan.data.schema import default_line_units, normalize_request
+from decispan.probes.linear import LinearProbe, load_probe_manifest, save_probe_manifest
+from decispan.supervision.loo import generate_loo_targets
+from decispan.supervision.teacher import estimate_margin_scale, generate_joint_teacher_labels
 
 
 class MockHeterogeneousBackbone:
@@ -156,7 +156,7 @@ def test_protocol_dynamic_load_and_backbone_manifest(tmp_path: Path):
         "question": "Does the text contain the pivot?",
         "options": ["Yes", "No"],
     }
-    res_ew = engine.extract(req, method="equal_weight_ca", decoder="unit")
+    res_ew = engine.extract(req, method="zero_shot_rich", decoder="unit")
     assert len(res_ew.units) == 3
 
     res_custom = engine.extract(req, probe_path=out, decoder="multi3", budget=16)

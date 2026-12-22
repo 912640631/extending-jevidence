@@ -1,7 +1,7 @@
 import numpy as np
 
-from attribution.probes.joint_train import train_joint_linear_probe
-from attribution.probes.loo_fit import fit_loo_linear_probe
+from decispan.probes.joint_train import train_joint_linear_probe
+from decispan.probes.loo_fit import fit_loo_linear_probe
 
 
 def test_loo_and_joint_train_smoke():
@@ -51,10 +51,10 @@ def test_loo_and_joint_train_smoke():
 
 
 def test_bundle_extraction_to_npz_roundtrip(tmp_path):
-    from attribution.backbones.gs1 import ForwardCapture
-    from attribution.data.schema import normalize_request
-    from attribution.data.spans import TokenMapping
-    from attribution.supervision.bundles import build_joint_bundle, build_loo_bundle, save_bundle
+    from decispan.backbones.gs1 import ForwardCapture
+    from decispan.data.schema import normalize_request
+    from decispan.data.spans import TokenMapping
+    from decispan.supervision.bundles import build_joint_bundle, build_loo_bundle, save_bundle
 
     class _DummyBackbone:
         def forward_capture(self, request, *, units=None):

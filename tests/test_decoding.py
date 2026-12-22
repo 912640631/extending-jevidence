@@ -1,9 +1,9 @@
 import numpy as np
 
-from attribution.adaptation.empty_policy import apply_empty_and_confidence_policy
-from attribution.data.schema import AllowedRegion, normalize_request
-from attribution.data.spans import TokenMapping
-from attribution.decoding.windows import decode_windows
+from decispan.adaptation.empty_policy import apply_empty_and_confidence_policy
+from decispan.data.schema import AllowedRegion, normalize_request
+from decispan.data.spans import TokenMapping
+from decispan.decoding.windows import decode_windows
 
 
 def _make_mapping(n_toks: int) -> tuple[str, TokenMapping]:
@@ -65,7 +65,7 @@ def test_empty_evidence_policies():
         {"state": "Some text.", "question": "Q?", "options": ["Yes", "Not mentioned in text."]}
     )
     segs_dummy = []
-    from attribution.data.schema import Segment
+    from decispan.data.schema import Segment
 
     segs_dummy = [Segment("doc", (0, 9), "Some text", (0, 1), 1.0)]
     s_flag, st_flag, is_e = apply_empty_and_confidence_policy(req, 1, 0.9, segs_dummy, empty_policy="flag")

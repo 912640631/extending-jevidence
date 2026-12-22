@@ -6,9 +6,9 @@ import argparse
 import json
 from pathlib import Path
 
-from attribution.data.splits import load_jsonl
-from attribution.evaluation.attribution import aggregate_behavior_rows
-from attribution.evaluation.stats import paired_bootstrap_diff
+from decispan.data.splits import load_jsonl
+from decispan.evaluation.attribution import aggregate_behavior_rows
+from decispan.evaluation.stats import paired_bootstrap_diff
 
 
 def main() -> int:

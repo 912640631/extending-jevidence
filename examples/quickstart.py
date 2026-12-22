@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from attribution import AttributionEngine
+from decispan import AttributionEngine
 
 
 def main() -> None:
@@ -16,10 +16,10 @@ def main() -> None:
     engine = AttributionEngine(device="cuda:0")
 
     for label, method, decoder in [
-        ("Training-free Equal-Weight (Unit)", "equal_weight_ca", "unit"),
-        ("Rich Attention C_A768 (Unit)", "rich_attention", "unit"),
-        ("Joint Attribution + Single64", "joint_single", "single"),
-        ("Joint Attribution + Multi3", "joint_multi", "multi3"),
+        ("Zero-Shot Rich Attention (Unit)", "zero_shot_rich", "unit"),
+        ("Rich Attention + LOO (Unit)", "rich_loo", "unit"),
+        ("Default Rich-Joint + Single64", "rich_joint_single", "single"),
+        ("Default Rich-Joint + Multi3", "rich_joint_multi", "multi3"),
     ]:
         res = engine.extract(record, method=method, decoder=decoder, budget=64)
         print(f"\n=== {label} ===")

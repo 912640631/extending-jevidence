@@ -167,7 +167,7 @@ def load_method_probe(
             two_block_k=spec.get("two_block_k"),
             supervision="none",
             human_labels_used=False,
-            metadata={"public_name": spec["public_name"], "internal_id": spec["internal_id"]},
+            metadata={"public_name": spec["public_name"]},
             backbone=expected_backbone,
         )
 

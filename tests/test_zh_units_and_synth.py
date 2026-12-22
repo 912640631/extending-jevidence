@@ -5,7 +5,7 @@ import importlib.util
 from pathlib import Path
 import random
 
-from attribution.data.zh_units import split_zh_units
+from decispan.data.zh_units import split_zh_units
 
 
 def _load_synth_module():

@@ -13,7 +13,7 @@ import argparse
 import json
 from pathlib import Path
 
-from attribution.data.splits import deduplicate_documents, load_jsonl, save_jsonl
+from decispan.data.splits import deduplicate_documents, load_jsonl, save_jsonl
 
 
 def validate_record(rec: dict) -> list[str]:

@@ -11,9 +11,9 @@ import argparse
 import json
 from pathlib import Path
 
-from attribution.backbones.base import load_backbone
-from attribution.data.splits import load_jsonl
-from attribution.supervision.bundles import build_joint_bundle, build_loo_bundle, save_bundle
+from decispan.backbones.base import load_backbone
+from decispan.data.splits import load_jsonl
+from decispan.supervision.bundles import build_joint_bundle, build_loo_bundle, save_bundle
 
 
 def main() -> int:

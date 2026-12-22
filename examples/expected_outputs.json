@@ -1,5 +1,6 @@
 {
   "backbone": "GS1-9B",
+  "default_probe": "rich_joint_768 (C_A768 + JL)",
   "examples": [
     {
       "sample_id": "ex_policy_distributed",
@@ -9,7 +10,7 @@
         "No, Standard accounts are limited to 30 days and ineligible for legal hold."
       ],
       "runs": {
-        "equal_weight_unit": {
+        "zero_shot_rich_unit": {
           "sample_id": "ex_policy_distributed",
           "predicted": 1,
           "predicted_option": "No, Standard accounts are limited to 30 days and ineligible for legal hold.",
@@ -18,7 +19,7 @@
             4.71756502520293e-05,
             0.9999527931213379
           ],
-          "method": "equal_weight_ca",
+          "method": "zero_shot_rich",
           "decoder": "unit",
           "budget": 64,
           "used_token_length": 0,
@@ -95,7 +96,7 @@
             "n_units": 6
           }
         },
-        "rich_attention_unit": {
+        "rich_joint_unit": {
           "sample_id": "ex_policy_distributed",
           "predicted": 1,
           "predicted_option": "No, Standard accounts are limited to 30 days and ineligible for legal hold.",
@@ -104,7 +105,7 @@
             4.71756502520293e-05,
             0.9999527931213379
           ],
-          "method": "rich_attention",
+          "method": "rich_joint_multi",
           "decoder": "unit",
           "budget": 64,
           "used_token_length": 0,
@@ -115,7 +116,7 @@
             {
               "unit_index": 4,
               "rank": 1,
-              "score": 10.951935010144561,
+              "score": 0.7826702682668408,
               "span": [
                 405,
                 560
@@ -125,7 +126,7 @@
             {
               "unit_index": 3,
               "rank": 2,
-              "score": 9.796518774339157,
+              "score": 0.6411116046775313,
               "span": [
                 283,
                 404
@@ -135,7 +136,7 @@
             {
               "unit_index": 0,
               "rank": 3,
-              "score": 1.655582354298195,
+              "score": 0.03962914957622951,
               "span": [
                 0,
                 61
@@ -145,7 +146,7 @@
             {
               "unit_index": 1,
               "rank": 4,
-              "score": 0.9868326049013155,
+              "score": 0.02831307880295267,
               "span": [
                 62,
                 166
@@ -153,35 +154,35 @@
               "text": "Section 1. Standard accounts receive 500 GB of encrypted regional storage across two availability zones."
             },
             {
-              "unit_index": 2,
-              "rank": 5,
-              "score": -0.46267365294068596,
-              "span": [
-                167,
-                282
-              ],
-              "text": "Section 2. Routine maintenance windows occur every Sunday between 02:00 and 04:00 UTC with 72 hours advance notice."
-            },
-            {
               "unit_index": 5,
-              "rank": 6,
-              "score": -0.5813758280241688,
+              "rank": 5,
+              "score": 0.008477089220004229,
               "span": [
                 561,
                 666
               ],
               "text": "Section 5. All billing disputes must be submitted in writing within 15 business days of invoice issuance."
+            },
+            {
+              "unit_index": 2,
+              "rank": 6,
+              "score": -0.0116201848790636,
+              "span": [
+                167,
+                282
+              ],
+              "text": "Section 2. Routine maintenance windows occur every Sunday between 02:00 and 04:00 UTC with 72 hours advance notice."
             }
           ],
           "meta": {
-            "probe": "rich_ca768_k8",
+            "probe": "rich_joint_768",
             "feature_mode": "rich_ca768",
-            "supervision": "auto_loo",
+            "supervision": "auto_joint_teacher",
             "human_labels_used": false,
             "n_units": 6
           }
         },
-        "joint_single": {
+        "rich_joint_single": {
           "sample_id": "ex_policy_distributed",
           "predicted": 1,
           "predicted_option": "No, Standard accounts are limited to 30 days and ineligible for legal hold.",
@@ -190,7 +191,7 @@
             4.71756502520293e-05,
             0.9999527931213379
           ],
-          "method": "joint_single",
+          "method": "rich_joint_single",
           "decoder": "single",
           "budget": 64,
           "used_token_length": 64,
@@ -199,30 +200,30 @@
             {
               "source": "document",
               "span": [
-                292,
-                613
+                267,
+                571
               ],
-              "text": ". Upon account termination, customer archives remain downloadable for 30 calendar days before permanent erasure.\nSection 4. Enterprise accounts may purchase an optional 90-day legal hold add-on; however, standard tier accounts are ineligible for legal hold extensions.\nSection 5. All billing disputes must be submitted in",
+              "text": "advance notice.\nSection 3. Upon account termination, customer archives remain downloadable for 30 calendar days before permanent erasure.\nSection 4. Enterprise accounts may purchase an optional 90-day legal hold add-on; however, standard tier accounts are ineligible for legal hold extensions.\nSection 5.",
               "tokens": [
-                82,
-                145
+                75,
+                138
               ],
-              "score": 1.4357586905958444
+              "score": 1.514729854067283
             }
           ],
           "status": "supported",
           "window": [
-            82,
-            145
+            75,
+            138
           ],
           "span": [
-            292,
-            613
+            267,
+            571
           ],
-          "evidence": ". Upon account termination, customer archives remain downloadable for 30 calendar days before permanent erasure.\nSection 4. Enterprise accounts may purchase an optional 90-day legal hold add-on; however, standard tier accounts are ineligible for legal hold extensions.\nSection 5. All billing disputes must be submitted in",
+          "evidence": "advance notice.\nSection 3. Upon account termination, customer archives remain downloadable for 30 calendar days before permanent erasure.\nSection 4. Enterprise accounts may purchase an optional 90-day legal hold add-on; however, standard tier accounts are ineligible for legal hold extensions.\nSection 5.",
           "meta": {
-            "probe": "jl_b_512",
-            "feature_mode": "decision_c512",
+            "probe": "rich_joint_768",
+            "feature_mode": "rich_ca768",
             "supervision": "auto_joint_teacher",
             "human_labels_used": false,
             "effective_budget_k": 64,
@@ -230,7 +231,7 @@
             "empty_policy": "flag"
           }
         },
-        "joint_multi": {
+        "rich_joint_multi": {
           "sample_id": "ex_policy_distributed",
           "predicted": 1,
           "predicted_option": "No, Standard accounts are limited to 30 days and ineligible for legal hold.",
@@ -239,7 +240,7 @@
             4.71756502520293e-05,
             0.9999527931213379
           ],
-          "method": "joint_multi",
+          "method": "rich_joint_multi",
           "decoder": "multi3",
           "budget": 64,
           "used_token_length": 64,
@@ -254,9 +255,9 @@
               "text": "1. Standard accounts receive 500 GB of encrypted regional storage across two availability zones.",
               "tokens": [
                 24,
-                43
+                44
               ],
-              "score": 0.03573418579040869
+              "score": 0.04211335526457849
             },
             {
               "source": "document",
@@ -269,77 +270,28 @@
                 82,
                 106
               ],
-              "score": 0.6152398968443017
+              "score": 0.6985087807892406
             },
             {
               "source": "document",
               "span": [
-                482,
+                485,
                 571
               ],
-              "text": "-on; however, standard tier accounts are ineligible for legal hold extensions.\nSection 5.",
+              "text": "; however, standard tier accounts are ineligible for legal hold extensions.\nSection 5.",
               "tokens": [
-                120,
+                121,
                 138
               ],
-              "score": 0.9967494202297281
+              "score": 1.0779255428584313
             }
           ],
           "status": "supported",
           "meta": {
-            "probe": "jl_b_512",
-            "feature_mode": "decision_c512",
+            "probe": "rich_joint_768",
+            "feature_mode": "rich_ca768",
             "supervision": "auto_joint_teacher",
             "human_labels_used": false,
-            "effective_budget_k": 64,
-            "empty_option": false,
-            "empty_policy": "flag"
-          }
-        },
-        "human_adaptation_single": {
-          "sample_id": "ex_policy_distributed",
-          "predicted": 1,
-          "predicted_option": "No, Standard accounts are limited to 30 days and ineligible for legal hold.",
-          "predicted_key": "1",
-          "p_final": [
-            4.71756502520293e-05,
-            0.9999527931213379
-          ],
-          "method": "human_adaptation",
-          "decoder": "single",
-          "budget": 64,
-          "used_token_length": 64,
-          "n_segments": 1,
-          "segments": [
-            {
-              "source": "document",
-              "span": [
-                291,
-                600
-              ],
-              "text": "3. Upon account termination, customer archives remain downloadable for 30 calendar days before permanent erasure.\nSection 4. Enterprise accounts may purchase an optional 90-day legal hold add-on; however, standard tier accounts are ineligible for legal hold extensions.\nSection 5. All billing disputes must be",
-              "tokens": [
-                80,
-                143
-              ],
-              "score": 275.47480575585814
-            }
-          ],
-          "status": "supported",
-          "window": [
-            80,
-            143
-          ],
-          "span": [
-            291,
-            600
-          ],
-          "evidence": "3. Upon account termination, customer archives remain downloadable for 30 calendar days before permanent erasure.\nSection 4. Enterprise accounts may purchase an optional 90-day legal hold add-on; however, standard tier accounts are ineligible for legal hold extensions.\nSection 5. All billing disputes must be",
-          "meta": {
-            "probe": "JL+HUM@1",
-            "feature_mode": "decision_c512",
-            "supervision": "auto_joint_teacher + human_evidence",
-            "human_labels_used": true,
             "effective_budget_k": 64,
             "empty_option": false,
             "empty_policy": "flag"
@@ -356,7 +308,7 @@
         "Systolic blood pressure did not change."
       ],
       "runs": {
-        "equal_weight_unit": {
+        "zero_shot_rich_unit": {
           "sample_id": "ex_multisource_allowed",
           "predicted": 0,
           "predicted_option": "Systolic blood pressure decreased.",
@@ -366,7 +318,7 @@
             0.00010254231165163219,
             6.237944035092369e-05
           ],
-          "method": "equal_weight_ca",
+          "method": "zero_shot_rich",
           "decoder": "unit",
           "budget": 64,
           "used_token_length": 0,
@@ -403,7 +355,7 @@
             "n_units": 2
           }
         },
-        "rich_attention_unit": {
+        "rich_joint_unit": {
           "sample_id": "ex_multisource_allowed",
           "predicted": 0,
           "predicted_option": "Systolic blood pressure decreased.",
@@ -413,7 +365,7 @@
             0.00010254231165163219,
             6.237944035092369e-05
           ],
-          "method": "rich_attention",
+          "method": "rich_joint_multi",
           "decoder": "unit",
           "budget": 64,
           "used_token_length": 0,
@@ -424,7 +376,7 @@
             {
               "unit_index": 1,
               "rank": 1,
-              "score": 15.607385341837958,
+              "score": 1.2117429961565056,
               "span": [
                 145,
                 260
@@ -434,7 +386,7 @@
             {
               "unit_index": 0,
               "rank": 2,
-              "score": 7.356968879620973,
+              "score": 0.35501253452382886,
               "span": [
                 59,
                 144
@@ -443,14 +395,14 @@
             }
           ],
           "meta": {
-            "probe": "rich_ca768_k8",
+            "probe": "rich_joint_768",
             "feature_mode": "rich_ca768",
-            "supervision": "auto_loo",
+            "supervision": "auto_joint_teacher",
             "human_labels_used": false,
             "n_units": 2
           }
         },
-        "joint_single": {
+        "rich_joint_single": {
           "sample_id": "ex_multisource_allowed",
           "predicted": 0,
           "predicted_option": "Systolic blood pressure decreased.",
@@ -460,7 +412,7 @@
             0.00010254231165163219,
             6.237944035092369e-05
           ],
-          "method": "joint_single",
+          "method": "rich_joint_single",
           "decoder": "single_scope",
           "budget": 64,
           "used_token_length": 25,
@@ -477,7 +429,7 @@
                 46,
                 70
               ],
-              "score": 1.0630683387989177
+              "score": 1.190870435603866
             }
           ],
           "status": "supported",
@@ -491,8 +443,8 @@
           ],
           "evidence": ": After 8 weeks of treatment, systolic blood pressure decreased to 126 mmHg with no adverse events.",
           "meta": {
-            "probe": "jl_b_512",
-            "feature_mode": "decision_c512",
+            "probe": "rich_joint_768",
+            "feature_mode": "rich_ca768",
             "supervision": "auto_joint_teacher",
             "human_labels_used": false,
             "effective_budget_k": 25,
@@ -500,7 +452,7 @@
             "empty_policy": "flag"
           }
         },
-        "joint_multi": {
+        "rich_joint_multi": {
           "sample_id": "ex_multisource_allowed",
           "predicted": 0,
           "predicted_option": "Systolic blood pressure decreased.",
@@ -510,7 +462,7 @@
             0.00010254231165163219,
             6.237944035092369e-05
           ],
-          "method": "joint_multi",
+          "method": "rich_joint_multi",
           "decoder": "multi3",
           "budget": 64,
           "used_token_length": 25,
@@ -527,7 +479,7 @@
                 26,
                 29
               ],
-              "score": 0.13107043057205062
+              "score": 0.11620613516699847
             },
             {
               "source": "lab_report_a",
@@ -540,7 +492,7 @@
                 33,
                 37
               ],
-              "score": 0.15700323924490128
+              "score": 0.17283193014595408
             },
             {
               "source": "followup_note_b",
@@ -553,65 +505,15 @@
                 52,
                 67
               ],
-              "score": 0.9906503324042965
+              "score": 1.1060334998853183
             }
           ],
           "status": "supported",
           "meta": {
-            "probe": "jl_b_512",
-            "feature_mode": "decision_c512",
+            "probe": "rich_joint_768",
+            "feature_mode": "rich_ca768",
             "supervision": "auto_joint_teacher",
             "human_labels_used": false,
-            "effective_budget_k": 25,
-            "empty_option": false,
-            "empty_policy": "flag"
-          }
-        },
-        "human_adaptation_single": {
-          "sample_id": "ex_multisource_allowed",
-          "predicted": 0,
-          "predicted_option": "Systolic blood pressure decreased.",
-          "predicted_key": "decrease",
-          "p_final": [
-            0.999835193157196,
-            0.00010254231165163219,
-            6.237944035092369e-05
-          ],
-          "method": "human_adaptation",
-          "decoder": "single_scope",
-          "budget": 64,
-          "used_token_length": 25,
-          "n_segments": 1,
-          "segments": [
-            {
-              "source": "followup_note_b",
-              "span": [
-                161,
-                260
-              ],
-              "text": ": After 8 weeks of treatment, systolic blood pressure decreased to 126 mmHg with no adverse events.",
-              "tokens": [
-                46,
-                70
-              ],
-              "score": 182.594172214404
-            }
-          ],
-          "status": "supported",
-          "window": [
-            46,
-            70
-          ],
-          "span": [
-            161,
-            260
-          ],
-          "evidence": ": After 8 weeks of treatment, systolic blood pressure decreased to 126 mmHg with no adverse events.",
-          "meta": {
-            "probe": "JL+HUM@1",
-            "feature_mode": "decision_c512",
-            "supervision": "auto_joint_teacher + human_evidence",
-            "human_labels_used": true,
             "effective_budget_k": 25,
             "empty_option": false,
             "empty_policy": "flag"
@@ -627,7 +529,7 @@
         "Not mentioned in the document."
       ],
       "runs": {
-        "equal_weight_unit": {
+        "zero_shot_rich_unit": {
           "sample_id": "ex_empty_evidence",
           "predicted": 1,
           "predicted_option": "Not mentioned in the document.",
@@ -636,7 +538,7 @@
             1.5098913763722521e-06,
             0.9999984502792358
           ],
-          "method": "equal_weight_ca",
+          "method": "zero_shot_rich",
           "decoder": "unit",
           "budget": 64,
           "used_token_length": 0,
@@ -683,7 +585,7 @@
             "n_units": 3
           }
         },
-        "rich_attention_unit": {
+        "rich_joint_unit": {
           "sample_id": "ex_empty_evidence",
           "predicted": 1,
           "predicted_option": "Not mentioned in the document.",
@@ -692,7 +594,7 @@
             1.5098913763722521e-06,
             0.9999984502792358
           ],
-          "method": "rich_attention",
+          "method": "rich_joint_multi",
           "decoder": "unit",
           "budget": 64,
           "used_token_length": 0,
@@ -703,7 +605,7 @@
             {
               "unit_index": 0,
               "rank": 1,
-              "score": 10.628767171066185,
+              "score": 0.5154647339829884,
               "span": [
                 0,
                 89
@@ -713,7 +615,7 @@
             {
               "unit_index": 1,
               "rank": 2,
-              "score": 4.929685108179065,
+              "score": 0.13525958190403,
               "span": [
                 90,
                 174
@@ -723,7 +625,7 @@
             {
               "unit_index": 2,
               "rank": 3,
-              "score": 1.4519625551921362,
+              "score": 0.11173814572898799,
               "span": [
                 175,
                 235
@@ -732,14 +634,14 @@
             }
           ],
           "meta": {
-            "probe": "rich_ca768_k8",
+            "probe": "rich_joint_768",
             "feature_mode": "rich_ca768",
-            "supervision": "auto_loo",
+            "supervision": "auto_joint_teacher",
             "human_labels_used": false,
             "n_units": 3
           }
         },
-        "joint_single": {
+        "rich_joint_single": {
           "sample_id": "ex_empty_evidence",
           "predicted": 1,
           "predicted_option": "Not mentioned in the document.",
@@ -748,7 +650,7 @@
             1.5098913763722521e-06,
             0.9999984502792358
           ],
-          "method": "joint_single",
+          "method": "rich_joint_single",
           "decoder": "single",
           "budget": 64,
           "used_token_length": 28,
@@ -765,7 +667,7 @@
                 2,
                 29
               ],
-              "score": 0.5506285846273863
+              "score": 0.6199893118952063
             }
           ],
           "status": "insufficient_evidence",
@@ -779,8 +681,8 @@
           ],
           "evidence": "Quarterly Fleet Report: The regional shuttle fleet operates 14 electric vans on weekdays.\nAverage battery recharge time at the depot is",
           "meta": {
-            "probe": "jl_b_512",
-            "feature_mode": "decision_c512",
+            "probe": "rich_joint_768",
+            "feature_mode": "rich_ca768",
             "supervision": "auto_joint_teacher",
             "human_labels_used": false,
             "effective_budget_k": 28,
@@ -788,7 +690,7 @@
             "empty_policy": "flag"
           }
         },
-        "joint_multi": {
+        "rich_joint_multi": {
           "sample_id": "ex_empty_evidence",
           "predicted": 1,
           "predicted_option": "Not mentioned in the document.",
@@ -797,7 +699,7 @@
             1.5098913763722521e-06,
             0.9999984502792358
           ],
-          "method": "joint_multi",
+          "method": "rich_joint_multi",
           "decoder": "multi3",
           "budget": 64,
           "used_token_length": 28,
@@ -814,7 +716,7 @@
                 2,
                 12
               ],
-              "score": 0.3309420422745481
+              "score": 0.3712328662882921
             },
             {
               "source": "document",
@@ -827,77 +729,28 @@
                 15,
                 24
               ],
-              "score": 0.1851134358364088
+              "score": 0.20758566867596667
             },
             {
               "source": "document",
               "span": [
-                175,
-                216
+                170,
+                203
               ],
-              "text": "Routine tire inspections are logged every",
+              "text": "ers.\nRoutine tire inspections are",
               "tokens": [
-                42,
-                48
+                40,
+                46
               ],
-              "score": 0.08972568614269194
+              "score": 0.11418605422993919
             }
           ],
           "status": "insufficient_evidence",
           "meta": {
-            "probe": "jl_b_512",
-            "feature_mode": "decision_c512",
+            "probe": "rich_joint_768",
+            "feature_mode": "rich_ca768",
             "supervision": "auto_joint_teacher",
             "human_labels_used": false,
-            "effective_budget_k": 28,
-            "empty_option": true,
-            "empty_policy": "flag"
-          }
-        },
-        "human_adaptation_single": {
-          "sample_id": "ex_empty_evidence",
-          "predicted": 1,
-          "predicted_option": "Not mentioned in the document.",
-          "predicted_key": "1",
-          "p_final": [
-            1.5098913763722521e-06,
-            0.9999984502792358
-          ],
-          "method": "human_adaptation",
-          "decoder": "single",
-          "budget": 64,
-          "used_token_length": 28,
-          "n_segments": 1,
-          "segments": [
-            {
-              "source": "document",
-              "span": [
-                0,
-                135
-              ],
-              "text": "Quarterly Fleet Report: The regional shuttle fleet operates 14 electric vans on weekdays.\nAverage battery recharge time at the depot is",
-              "tokens": [
-                2,
-                29
-              ],
-              "score": 49.99150017625577
-            }
-          ],
-          "status": "insufficient_evidence",
-          "window": [
-            2,
-            29
-          ],
-          "span": [
-            0,
-            135
-          ],
-          "evidence": "Quarterly Fleet Report: The regional shuttle fleet operates 14 electric vans on weekdays.\nAverage battery recharge time at the depot is",
-          "meta": {
-            "probe": "JL+HUM@1",
-            "feature_mode": "decision_c512",
-            "supervision": "auto_joint_teacher + human_evidence",
-            "human_labels_used": true,
             "effective_budget_k": 28,
             "empty_option": true,
             "empty_policy": "flag"

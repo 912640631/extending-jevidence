@@ -1,17 +1,17 @@
 """Unified public inference API for unit-level and span-level attribution.
 
 Default behavior is 100% automatic (zero human evidence labels required):
-  - ``method="joint_single"``: frozen GS1-9B + JL-B 512-dim probe + Single64
+  - ``method="rich_joint_single"``: frozen GS1-9B + JL-B 512-dim probe + Single64
     (switches to ``single_scope`` automatically when ``allowed`` restricts scope).
-  - ``method="joint_multi"``: frozen GS1-9B + JL-B 512-dim probe + Multi3.
-  - ``method="rich_attention"``: frozen GS1-9B + C_A768 (K=8) + unit/single/multi3.
-  - ``method="equal_weight_ca"``: training-free Step-0 equal-weight 6*H baseline.
-  - ``method="jevidence"``: upstream J3 (two-block K=11) baseline.
-  - ``method="human_adaptation"``: explicit opt-in JL+HUM@1.0 for citable excerpts.
+  - ``method="rich_joint_multi"``: frozen GS1-9B + JL-B 512-dim probe + Multi3.
+  - ``method="rich_loo"``: frozen GS1-9B + C_A768 (K=8) + unit/single/multi3.
+  - ``method="zero_shot_rich"``: training-free Step-0 equal-weight 6*H baseline.
+  - ``method="jevidence_loo"``: upstream J3 (two-block K=11) baseline.
+  - ``method="human_citation"``: explicit opt-in JL+HUM@1.0 for citable excerpts.
 
 Any custom backbone satisfying ``BackboneProtocol`` can be passed to
 ``AttributionEngine(backbone=...)`` together with a refitted ``LinearProbe``
-(or ``probe_path``) or the training-free ``equal_weight_ca`` route.
+(or ``probe_path``) or the training-free ``zero_shot_rich`` route.
 """
 from __future__ import annotations
 
@@ -188,7 +188,7 @@ class AttributionEngine:
             if p not in self._path_probe_cache:
                 self._path_probe_cache[p] = load_probe_manifest(p)
             return self._path_probe_cache[p]
-        ew_dim = self._equal_weight_dim() if method == "equal_weight_ca" else None
+        ew_dim = self._equal_weight_dim() if method == "zero_shot_rich" else None
         key = (method, blend_lambda, ew_dim)
         if key not in self._probe_cache:
             self._probe_cache[key] = load_method_probe(
@@ -204,7 +204,7 @@ class AttributionEngine:
         self,
         request: AttributionRequest | Mapping[str, Any],
         *,
-        method: str = "joint_single",
+        method: str = "rich_joint_multi",
         probe: LinearProbe | None = None,
         probe_path: str | Path | None = None,
         decoder: str | None = None,

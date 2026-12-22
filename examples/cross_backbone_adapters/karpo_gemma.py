@@ -14,17 +14,17 @@ from typing import Any, Sequence
 import numpy as np
 import torch
 
-from attribution.backbones.base import ForwardCapture
-from attribution.backbones.capture_utils import (
+from decispan.backbones.base import ForwardCapture
+from decispan.backbones.capture_utils import (
     aggregate_capture_to_units,
     build_token_mapping_from_offsets,
     group_memory,
     probs_rows,
 )
-from attribution.config import require_model_dir
-from attribution.data.schema import AttributionRequest, default_line_units, normalize_request
-from attribution.features.decision import assemble_decision_features
-from attribution.features.two_block import A_POSITIONS
+from decispan.config import require_model_dir
+from decispan.data.schema import AttributionRequest, default_line_units, normalize_request
+from decispan.features.decision import assemble_decision_features
+from decispan.features.two_block import A_POSITIONS
 
 
 class _CaptureState:

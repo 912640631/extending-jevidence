@@ -11,7 +11,7 @@ This report summarizes end-to-end validation of the repository's **method**—ro
 
 All three adapters passed Stage 0 verification (`max_capture_prob_diff == 0.0`, `max_vendor_prob_diff <= 1.2e-7`, 10/10 exact character-offset mapping roundtrips).
 
-| Backbone | Architecture & Mask | `c_scale` (`loo_dev` median margin) | `jevidence_eval` Acc | `fresh_320` Acc | Training-Free `equal_weight_ca` Hit@1 | `fresh_320` Random `J` |
+| Backbone | Architecture & Mask | `c_scale` (`loo_dev` median margin) | `jevidence_eval` Acc | `fresh_320` Acc | Training-Free `zero_shot_rich` Hit@1 | `fresh_320` Random `J` |
 |---|---|---:|---:|---:|---:|---:|
 | `karpo-decision-12B` | Gemma 4 12B (`40 sliding + 8 full`, global bidirectional, vocab option-code readout) | 1.920 | 0.9265 | 0.7531 | 0.6654 | -8.99 |
 | `StartLux-Decision-v1-9B` | Qwen3.5 9B (`24 linear + 8 full`, pure causal mask, vocab letter readout) | 2.288 | 0.9280 | 0.8812 | 0.8866 | -5.90 |
@@ -21,19 +21,19 @@ All three adapters passed Stage 0 verification (`max_capture_prob_diff == 0.0`, 
 
 | Backbone | Method | Unit Pearson ↑ | Hit@1 ↑ | Recall@5 ↑ | AUROC ↑ |
 |---|---|---:|---:|---:|---:|
-| `karpo-decision-12B` | `equal_weight_ca` *(training-free)* | 0.5043 | 0.6654 | 0.7453 | 0.8815 |
+| `karpo-decision-12B` | `zero_shot_rich` *(training-free)* | 0.5043 | 0.6654 | 0.7453 | 0.8815 |
 | `karpo-decision-12B` | `J3` (two_block K=11, LOO) | 0.5869 | 0.8329 | 0.8009 | 0.8847 |
 | `karpo-decision-12B` | `C512` (LOO) | 0.6134 | 0.8625 | 0.7829 | 0.8570 |
 | `karpo-decision-12B` | **`C_A768` (LOO)** | 0.5982 | 0.8634 | 0.7727 | 0.8505 |
 | `karpo-decision-12B` | `JL` (C512, Joint) | 0.6595 | 0.8862 | 0.8185 | 0.8899 |
 | `karpo-decision-12B` | `C_A768 + JL` (Joint) | 0.6652 | 0.8786 | 0.8242 | 0.8997 |
-| `StartLux-Decision-v1-9B` | `equal_weight_ca` *(training-free)* | 0.7026 | 0.8866 | 0.8568 | 0.9331 |
+| `StartLux-Decision-v1-9B` | `zero_shot_rich` *(training-free)* | 0.7026 | 0.8866 | 0.8568 | 0.9331 |
 | `StartLux-Decision-v1-9B` | `J3` (two_block K=11, LOO) | 0.5608 | 0.8127 | 0.7618 | 0.8298 |
 | `StartLux-Decision-v1-9B` | `C512` (LOO) | 0.6956 | 0.8951 | 0.8298 | 0.8886 |
 | `StartLux-Decision-v1-9B` | **`C_A768` (LOO)** | 0.6923 | 0.8939 | 0.8342 | 0.8864 |
 | `StartLux-Decision-v1-9B` | `JL` (C512, Joint) | 0.6938 | 0.8939 | 0.8310 | 0.8931 |
 | `StartLux-Decision-v1-9B` | `C_A768 + JL` (Joint) | 0.6767 | 0.8902 | 0.8191 | 0.8822 |
-| `pplx-decider-flash-v1.3` | `equal_weight_ca` *(training-free)* | 0.7272 | 0.8917 | 0.8794 | 0.9435 |
+| `pplx-decider-flash-v1.3` | `zero_shot_rich` *(training-free)* | 0.7272 | 0.8917 | 0.8794 | 0.9435 |
 | `pplx-decider-flash-v1.3` | `J3` (two_block K=11, LOO) | 0.6553 | 0.8661 | 0.8032 | 0.8702 |
 | `pplx-decider-flash-v1.3` | `C512` (LOO) | 0.5710 | 0.8085 | 0.7586 | 0.8257 |
 | `pplx-decider-flash-v1.3` | **`C_A768` (LOO)** | 0.6472 | 0.8701 | 0.7961 | 0.8486 |
@@ -68,7 +68,7 @@ All three adapters passed Stage 0 verification (`max_capture_prob_diff == 0.0`, 
 **H1 Takeaway & Boundaries**:
 - On pure-causal **`StartLux-Decision-v1-9B`**, role-aligned `C_A768` delivers massive gains over `J3` across all four unit metrics (`+0.1315` Pearson, `+8.11pp` Hit@1, `+7.24pp` Recall@5, `+5.66pp` AUROC). Block diagnostics show that `candidate_row` (`0.8942` alone) and `decision_row` (`0.7810` alone) drive localization while `candidate_diff` contributes marginally (`drop_hit@1 = 0.8963` vs `0.8951` full), consistent with causal option-order asymmetry.
 - On **`karpo-decision-12B`** (Gemma 4 bidirectional), `C_A768` improves Pearson (`+0.0113`) and Hit@1 (`+3.05pp`) over `J3` with the familiar Top-1 vs. broad-AUROC trade-off (`-3.41pp` AUROC).
-- On **`pplx-decider-flash-v1.3`** (Qwen3.5 4B non-causal), training-free `equal_weight_ca` already reaches `0.7272` Pearson / `89.17%` Hit@1 / `94.35%` AUROC; under LOO fitting, `C512` alone trails `J3` (`80.85%` vs `86.61%` Hit@1) due to a noisy `question_row` block (`drop_question_row` raises Hit@1 to `86.92%`), and concatenating `two_block` (`C_A768`) recovers Hit@1 (`87.01%`).
+- On **`pplx-decider-flash-v1.3`** (Qwen3.5 4B non-causal), training-free `zero_shot_rich` already reaches `0.7272` Pearson / `89.17%` Hit@1 / `94.35%` AUROC; under LOO fitting, `C512` alone trails `J3` (`80.85%` vs `86.61%` Hit@1) due to a noisy `question_row` block (`drop_question_row` raises Hit@1 to `86.92%`), and concatenating `two_block` (`C_A768`) recovers Hit@1 (`87.01%`).
 
 ### 2.2 Backbone Family Contrast: Qwen3.5 (`Linear + Full`) vs. Gemma 4 (`Sliding + Full`)
 
@@ -81,9 +81,9 @@ Comparing training-free vs. automatically fitted probes across all four tested m
 | `pplx-decider-flash-v1.3` | Qwen3.5 4B (`24 linear + 8 full`) | 85.97% | **89.17%** / 94.35% | 87.01% / **91.70%** *(JL768)* | 6.60 → **8.52** |
 | `karpo-decision-12B` | Gemma 4 12B (`40 sliding + 8 full`) | **46.45%** | **66.54%** / 88.15% | **86.34%** / **88.62%** | 7.07 → **11.16** |
 
-- **Qwen3.5 (`24 linear + 8 full`) shows consistent zero-training alignment**: Across 9B and 4B scales, segmented-bidirectional / pure-causal / global non-causal masks, and three distinct readout heads, equal-weight summation of the 8 full-attention layers (`equal_weight_ca`) already achieves `87.3%–89.2%` Hit@1 (`92.4%–94.4%` AUROC) and surpasses trained `J3`.
-- **Gemma 4 (`40 sliding + 8 full`, `karpo-12B`) requires learned head/block reweighting**: Untrained `equal_weight_ca` drops to `66.54%` Hit@1 (still `+20.09pp` above untrained `equal_weight_tb` at `46.45%`) and trails trained `J3` on both unit localization and `fresh_320` Multi3 (`J = 7.07` vs `8.35`). However, 1k zero-human-label fitting closes the entire gap (`86.34%` `C_A768` / `88.62%` `JL` Hit@1; `fresh_320` Multi3 `J = 11.00–11.16`), and the `C512` diagnostics above show stark role asymmetry (`decision_row` alone is only `39.10%` Hit@1 vs. `74.90%` for `candidate_row`, with high L2 norms and near-50/50 weight signs across heads).
-- **Methodological boundary**: Because only one Gemma 4 decision model was evaluated (simultaneously changing base family, sliding-window vs. linear-attention hybrid layout, template, and training recipe), we report this as an observed routing difference across heterogeneous backbone families rather than attributing it to a single isolated variable. Practically, it explains **why lightweight automatic fitting remains essential** even when training-free `equal_weight_ca` looks near-ceiling on Qwen3.5 backbones.
+- **Qwen3.5 (`24 linear + 8 full`) shows consistent zero-training alignment**: Across 9B and 4B scales, segmented-bidirectional / pure-causal / global non-causal masks, and three distinct readout heads, equal-weight summation of the 8 full-attention layers (`zero_shot_rich`) already achieves `87.3%–89.2%` Hit@1 (`92.4%–94.4%` AUROC) and surpasses trained `J3`.
+- **Gemma 4 (`40 sliding + 8 full`, `karpo-12B`) requires learned head/block reweighting**: Untrained `zero_shot_rich` drops to `66.54%` Hit@1 (still `+20.09pp` above untrained `equal_weight_tb` at `46.45%`) and trails trained `J3` on both unit localization and `fresh_320` Multi3 (`J = 7.07` vs `8.35`). However, 1k zero-human-label fitting closes the entire gap (`86.34%` `C_A768` / `88.62%` `JL` Hit@1; `fresh_320` Multi3 `J = 11.00–11.16`), and the `C512` diagnostics above show stark role asymmetry (`decision_row` alone is only `39.10%` Hit@1 vs. `74.90%` for `candidate_row`, with high L2 norms and near-50/50 weight signs across heads).
+- **Methodological boundary**: Because only one Gemma 4 decision model was evaluated (simultaneously changing base family, sliding-window vs. linear-attention hybrid layout, template, and training recipe), we report this as an observed routing difference across heterogeneous backbone families rather than attributing it to a single isolated variable. Practically, it explains **why lightweight automatic fitting remains essential** even when training-free `zero_shot_rich` looks near-ceiling on Qwen3.5 backbones.
 
 ## 3. H2 & H3: Controlled Scoring × Decoding Span Attribution (`B = 64`)
 

@@ -10,10 +10,10 @@ import argparse
 import json
 from pathlib import Path
 
-from attribution.data.splits import load_jsonl
-from attribution.evaluation.attribution import per_question_pearson, question_q_score
-from attribution.evaluation.stats import cluster_bootstrap_mean, paired_bootstrap_diff
-from attribution.evaluation.units import METRIC_KEYS, aggregate_unit_metrics, question_metrics
+from decispan.data.splits import load_jsonl
+from decispan.evaluation.attribution import per_question_pearson, question_q_score
+from decispan.evaluation.stats import cluster_bootstrap_mean, paired_bootstrap_diff
+from decispan.evaluation.units import METRIC_KEYS, aggregate_unit_metrics, question_metrics
 
 
 def _score_file(rows: list[dict]) -> dict:

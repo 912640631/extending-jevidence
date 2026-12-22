@@ -6,8 +6,8 @@ import argparse
 import json
 from pathlib import Path
 
-from attribution.config import resolve_paths
-from attribution.probes.linear import load_probe_manifest
+from decispan.config import resolve_paths
+from decispan.probes.linear import load_probe_manifest
 
 
 def main() -> int:
