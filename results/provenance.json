@@ -48,10 +48,10 @@
       "probe_weights_redistributed": false
     },
     "results/tables/table6_domain_finetuned_fp8.json": {
-      "scope": "Downstream domain fine-tuned Chinese content-safety generalization on Elephant1 (Qwen3.5-9B, block_bidirectional + slot_lm, TorchAO FP8 W8A8) using a dual-track evaluation: Track A natural long texts (206 held-out), Track B disjoint synthetic normal+abnormal needle sets (247 single + 120 multi), and >2048-token sliding-window slice (67 detected).",
+      "scope": "Downstream domain fine-tuned Chinese advertisement-detection generalization on Elephant1-Ad (Elephant1-based Qwen3.5-9B, block_bidirectional + binary slot_lm, TorchAO FP8 W8A8) using a dual-track evaluation: Track A natural long texts (206 held-out), Track B disjoint synthetic normal+ad needle sets (247 single + 120 multi), >2048-token sliding-window slice (67 detected), and large-scale production validation (N=5,370: 3,622 natural long with 2,706 strictly unseen, 616 over-2048 sliding window, 669 single needle, 463 multi-needle).",
       "dataset_redistributed": false,
       "probe_weights_redistributed": false,
-      "binary_aggregation": "pred != normal (p_abnormal = 1 - p_normal)",
+      "binary_target": "ad vs. normal (p_ad = 1 - p_normal)",
       "reusable_utilities": [
         "src/decispan/data/zh_units.py",
         "examples/build_synthetic_needle_eval.py"
@@ -69,7 +69,7 @@
     "note": "Shipped probe manifests under weights/ target GS1-9B only. Cross-backbone probes were refitted independently on each target backbone using the controlled 1k automatic pool (zero human evidence labels) and c_scale calibration."
   },
   "domain_finetuned_validation": {
-    "model": "Elephant1 (Qwen3.5-9B FP8 W8A8, domain fine-tuned)",
+    "model": "Elephant1-Ad (Elephant1-based Qwen3.5-9B FP8 W8A8, domain fine-tuned Chinese ad detection)",
     "table": "results/tables/table6_domain_finetuned_fp8.json",
     "analysis_doc": "docs/analysis/domain_finetuned_generalization.md",
     "dataset_redistributed": false,

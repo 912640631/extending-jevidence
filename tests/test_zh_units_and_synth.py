@@ -65,14 +65,14 @@ def test_synthetic_needle_single_and_multi():
 
 def test_build_synthetic_sets_respects_exclude_ids():
     mod = _load_synth_module()
-    bg_text = "\n".join(f"正常背景段落{i}：包含足够的文字内容用于长文本测试，无任何违规信息。" for i in range(25))
+    bg_text = "\n".join(f"正常背景段落{i}：包含足够的文字内容用于长文本测试，无任何广告信息。" for i in range(25))
     records = [
         {"id": f"bg-{i}", "text": bg_text, "label": "normal"} for i in range(6)
     ] + [
-        {"id": f"fg-a-{i}", "text": f"违规短文本A类别样本{i}，长度适中用于嵌入测试。", "label": "catA"}
+        {"id": f"fg-a-{i}", "text": f"广告短文本A类别样本{i}，长度适中用于嵌入测试。", "label": "catA"}
         for i in range(6)
     ] + [
-        {"id": f"fg-b-{i}", "text": f"违规短文本B类别样本{i}，长度适中用于嵌入测试。", "label": "catB"}
+        {"id": f"fg-b-{i}", "text": f"广告短文本B类别样本{i}，长度适中用于嵌入测试。", "label": "catB"}
         for i in range(6)
     ]
     excluded = {"bg-0", "fg-a-0"}

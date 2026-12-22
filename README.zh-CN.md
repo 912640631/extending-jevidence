@@ -117,7 +117,7 @@ print(res.predicted_option, res.status, [(s.source, s.span, s.text) for s in res
 
 **免训 `zero_shot_rich` 在公开单元榜上已达 92.41% AUROC，为何还要训练探针？**
 1. **在 `GS1-9B` 上显著提升因果支点与片段归因质量**：训练将分数锐化到决策支点，使单元 Pearson 从 `0.5502 → 0.63`、`Q` 从 `0.7701 → 0.8463`，并在原文片段归因（表二）上相对免训带来 **`+3.3～+4.3 ΔJ`（Single64）** 与 **`+2.5～+3.9 ΔJ`（Multi3）** 的大幅净增益。
-2. **在领域微调、FP8 量化与异构底座上具有不可替代性**：公开英文基准上免训与训练探针表现接近，但在**领域微调 FP8 中文长文（`Elephant1`，表六）**的自然长文轨道上，免训 `zero_shot_rich` 退化至 `J = -0.04`（`keep_abnormal = 79.6%`），而零人工训练后的 `RichAttn + Auto-Joint` 跃升至 **`J = +0.89`**（`keep_abnormal = 94.7%`）；在 **Gemma 4（`karpo-12B`，表四）**上免训同样跌至 `66.5%` Hit@1（`J = 7.07`），经 1k 自动拟合后即恢复至 `88.6%` Hit@1（`J = 11.16`）。
+2. **在领域微调、FP8 量化与异构底座上具有不可替代性**：公开英文基准上免训与训练探针表现接近，但在**领域微调 FP8 中文广告识别长文（`Elephant1-Ad`，表六）**的自然长文轨道上，免训 `zero_shot_rich` 退化至 `J = -0.04`（`keep_ad = 79.6%`），而零人工训练后的 `RichAttn + Auto-Joint` 跃升至 **`J = +0.89`**（`keep_ad = 94.7%`），在更大规模 3,622 条自然长文业务验证中进一步达到 **`J = 1.178`**（`flip = 51.3%`，`keep_ad = 97.6%`）；在 **Gemma 4（`karpo-12B`，表四）**上免训同样跌至 `66.5%` Hit@1（`J = 7.07`），经 1k 自动拟合后即恢复至 `88.6%` Hit@1（`J = 11.16`）。
 
 <details>
 <summary><b>展开查看：996 题严格受控 2×3「特征 × 监督」消融</b></summary>
@@ -139,7 +139,7 @@ print(res.predicted_option, res.status, [(s.source, s.span, s.text) for s in res
 | **`rich_joint_*`（`RichAttn + Auto-Joint`，默认）** | 5.409 / 6.645 | 11.132 / 12.958 | +5.723 / +6.313 |
 | 同预算对照：Random / Head / Tail | -11.457 / -8.758 / -7.979 *（A）* | -12.289 / -12.468 / -6.888 *（B）* | — |
 
-**结论**：`Multi3` 在两批留出文档上对任意冻结打分器（含免训 `zero_shot_rich`，Batch A `+7.468 [+5.557, +9.322]`、Batch B `+5.707 [+3.551, +7.942]`）均带来显著正收益（95% 区间全不含 0）；即使在 `GS1-9B` 上，`Auto-Joint` 训练相比免训也带来显著净增益（Single64 `+4.27 / +3.25`，Multi3 `+2.53 / +3.86`）。**为何默认选择 `RichAttn` 而非 `RoleAttn`？** 尽管 `RoleAttn + Auto-Joint` 在 `GS1-9B` 上略高，但 `RichAttn` 可避免 `RoleAttn` 在 `pplx-4B` LOO 上的退化（表四），且在跨模型与下游长文上更稳健（`karpo-12B` Batch B `13.12` vs `12.03`；`Elephant1` Track A `0.89` vs `0.74`）。
+**结论**：`Multi3` 在两批留出文档上对任意冻结打分器（含免训 `zero_shot_rich`，Batch A `+7.468 [+5.557, +9.322]`、Batch B `+5.707 [+3.551, +7.942]`）均带来显著正收益（95% 区间全不含 0）；即使在 `GS1-9B` 上，`Auto-Joint` 训练相比免训也带来显著净增益（Single64 `+4.27 / +3.25`，Multi3 `+2.53 / +3.86`）。**为何默认选择 `RichAttn` 而非 `RoleAttn`？** 尽管 `RoleAttn + Auto-Joint` 在 `GS1-9B` 上略高，但 `RichAttn` 可避免 `RoleAttn` 在 `pplx-4B` LOO 上的退化（表四），且在跨模型与下游长文上更稳健（`karpo-12B` Batch B `13.12` vs `12.03`；`Elephant1-Ad` Track A `0.89` vs `0.74`）。
 
 <details>
 <summary><b>展开查看：完整 N / D 明细与连续人工引文取舍</b></summary>
@@ -209,24 +209,28 @@ ContractNLI + Evidence Inference 原版测试正例（`n = 2,341`；人工权重
 
 </details>
 
-### 下游落地案例（表六）：领域微调中文长文与 FP8 量化泛化（`Elephant1`）
+### 下游落地案例（表六）：领域微调中文广告长文与 FP8 量化泛化（`Elephant1-Ad`）
 
-> *说明*：前五张表均基于公开开源模型与公开基准构建；本节为**私有领域微调模型落地案例**——在 **`Elephant1`**（领域微调中文 Qwen3.5-9B 审核模型，`block_bidirectional` + 7 分类 `slot_lm`，**TorchAO FP8 W8A8**）上验证真实业务迁移效果。私有业务原文与业务探针权重不对外分发，但本仓库开放了该案例沉淀的通用中文分句器（`decispan.data.zh_units.split_zh_units`）与脱敏合成定位集构造工具（[`examples/build_synthetic_needle_eval.py`](examples/build_synthetic_needle_eval.py)）。
+> *说明*：前五张表均基于公开开源模型与公开基准构建；本节为**私有领域微调模型落地案例**——在 **`Elephant1-Ad`**（基于 `Elephant1` 领域微调的中文广告识别模型，Qwen3.5-9B，`block_bidirectional` + 二分类 `slot_lm`（`广告` / `正常`），**TorchAO FP8 W8A8**）上验证真实业务迁移效果。私有业务原文与业务探针权重不对外分发，但本仓库开放了该案例沉淀的通用中文分句器（`decispan.data.zh_units.split_zh_units`）与脱敏合成定位集构造工具（[`examples/build_synthetic_needle_eval.py`](examples/build_synthetic_needle_eval.py)）。
 
-探针**仅在自然长文池（370 训练 / 92 开发，零人工片段标注）上拟合**，按二元异常口径（`pred != "正常"`，`c_scale_abnormal = 3.8125`）在冻结自然长文（Track A）与源样本互斥的“正常+非正常”拼接长文（Track B，含精确真值区间）上评测：
+探针**仅在自然长文池（受控消融 370 训练 / 92 开发，零人工片段标注）上拟合**，按广告识别二元口径（`ad` vs. `normal`，`c_scale_ad = 3.8125`）在冻结自然广告长文（Track A）、源样本互斥的“正常+广告”拼接长文（Track B，含精确真值区间）以及**大规模零重训业务验证集（`N = 5,370` 条中文广告长文，使用扩量自然池拟合的冻结 `RichAttn + Auto-Joint` 探针）**上评测：
 
-| 评测轨道 | 方法（默认 `B = 64`） | `J ↑` | `flip_to_normal ↑` | `keep_abnormal ↑` | `Char F1 (FullCov) ↑` |
+| 评测轨道 | 方法（默认 `B = 64`） | `J ↑` | `flip_to_normal ↑` | `keep_ad ↑` | `Char F1 (FullCov) ↑` |
 |---|---|---:|---:|---:|---:|
-| **Track A：自然长文**（`n = 206`） | `Random`（Single64） / `Zero-Shot RichAttn`（Multi3） | -1.10 / -0.04 | 6.3% / 20.4% | 49.0% / 79.6% | — |
-| **Track A：自然长文**（`n = 206`） | `TwoBlock+LOO` / `RichAttn+LOO` / `RoleAttn+Joint`（Multi3） | 0.53 / 0.72 / 0.74 | 26.7% / 32.0% / 30.1% | 90.3% / 94.7% / 94.7% | — |
-| **Track A：自然长文**（`n = 206`） | **`RichAttn + Auto-Joint + Multi3`**（`B=64` / `B=128`） | **0.89** / **1.10** | **34.0%** / **41.8%** | **94.7%** / **97.6%** | — |
-| **Track B-1：单点拼接**（`n = 247`，6 类均衡） | `Random` / `Zero-Shot RichAttn`（Multi3） | -2.11 / 3.07 | 15.4% / 96.8% | 13.8% / 95.5% | 0.085 / **0.575** (99.2%) |
-| **Track B-1：单点拼接**（`n = 247`，6 类均衡） | **`RichAttn + Auto-Joint + Multi3`** *（Single64）* | **3.20** *（3.38）* | **99.6%** *（98.4%）* | **96.8%** *（98.4%）* | 0.521 (**100.0%**) |
+| **Track A：自然广告长文**（`n = 206`） | `Random`（Single64） / `Zero-Shot RichAttn`（Multi3） | -1.10 / -0.04 | 6.3% / 20.4% | 49.0% / 79.6% | — |
+| **Track A：自然广告长文**（`n = 206`） | `TwoBlock+LOO` / `RichAttn+LOO` / `RoleAttn+Joint`（Multi3） | 0.53 / 0.72 / 0.74 | 26.7% / 32.0% / 30.1% | 90.3% / 94.7% / 94.7% | — |
+| **Track A：自然广告长文**（`n = 206`） | **`RichAttn + Auto-Joint + Multi3`**（`B=64` / `B=128`） | **0.89** / **1.10** | **34.0%** / **41.8%** | **94.7%** / **97.6%** | — |
+| **Track B-1：单点拼接**（`n = 247`，6 子类） | `Random` / `Zero-Shot RichAttn`（Multi3） | -2.11 / 3.07 | 15.4% / 96.8% | 13.8% / 95.5% | 0.085 / **0.575** (99.2%) |
+| **Track B-1：单点拼接**（`n = 247`，6 子类） | **`RichAttn + Auto-Joint + Multi3`** *（Single64）* | **3.20** *（3.38）* | **99.6%** *（98.4%）* | **96.8%** *（98.4%）* | 0.521 (**100.0%**) |
 | **Track B-2：多点分散拼接**（`n = 120`，2–3 段） | `Zero-Shot RichAttn`（Multi3） / `RichAttn+Joint`（Single64） | 3.05 / 1.25 | 85.0% / 38.3% | **100.0%** / 97.5% | **0.732** (70.8%) / 0.351 (0%) |
 | **Track B-2：多点分散拼接**（`n = 120`，2–3 段） | **`RichAttn + Auto-Joint + Multi3`** | **3.41** | **98.3%** | **100.0%** | 0.683 (**84.2%**) |
 | **超长滑窗（`> 2048` tok）**（`n = 67`） | **`RoleAttn + Auto-Joint + Multi3`**（`B=64` / `B=128`） | **0.47** / **0.59** | **19.4%** / **22.4%** | **92.5%** / **97.0%** | — |
+| **规模化业务自然长文**（`n = 3,622`） | `Zero-Shot RichAttn` / **`RichAttn+Joint`（扩量，`B=64` / `128`）** | 0.53 / **1.18** / **1.34** | 37.8% / **51.3%** / **57.7%** | 85.5% / **97.6%** / **97.7%** | — |
+| **规模化严格未见样本**（`n = 2,706`） | **`RichAttn + Auto-Joint + Multi3`**（扩量，零历史重合） | **1.21** | **53.5%** | **97.6%** | — |
+| **规模化超长滑窗**（`n = 616`） | `Zero-Shot RichAttn` / **`RichAttn+Joint`（扩量，`B=64` / `128`）** | 0.14 / **0.82** / **0.91** | 30.8% / **39.6%** / **45.1%** | 78.7% / **95.6%** / **95.6%** | — |
+| **规模化拼接定位**（单 `669` / 多 `463`） | **`RichAttn + Auto-Joint + Multi3`**（扩量，`B=64` / 多 `B=128`） | — | **99.7%** / **95.0%** (**98.9%**) | — | 0.533 (**100%**) / **0.672** (**83.2%** / **93.1%**) |
 
-**结论——真实场景直接证明自动训练的有效性**：在公开英文基准上，免训 `Zero-Shot RichAttn` 与训练探针的单元排序表现相近；但在**领域微调 + FP8 量化中文长文**上，两者迅速拉开差距：在真实噪声自然长文（Track A）中，免训 `Zero-Shot RichAttn` 退化至 `J = -0.04`（`flip = 20.4%`，`keep = 79.6%`），而零人工拟合的 `RichAttn + Auto-Joint` 将指标抬升至 **`J = +0.89`**（`+0.93`，`flip = 34.0%`，`keep = 94.7%`；`B=128` 达 `+1.10`）；即便在多点拼接（Track B-2）上，训练探针也将 `flip_to_normal` 从 `85.0%` 提升至 `98.3%`、`FullCov` 从 `70.8%` 提升至 `84.2%`。完整分析见 [`docs/analysis/domain_finetuned_generalization.md`](docs/analysis/domain_finetuned_generalization.md)。
+**结论——真实场景直接证明自动训练的有效性**：在公开英文基准上，免训 `Zero-Shot RichAttn` 与训练探针的单元排序表现相近；但在**领域微调 + FP8 量化中文广告长文**上，两者迅速拉开差距：在真实噪声自然长文（Track A）中，免训 `Zero-Shot RichAttn` 退化至 `J = -0.04`（`flip = 20.4%`，`keep_ad = 79.6%`），而零人工拟合的 `RichAttn + Auto-Joint` 将指标抬升至 **`J = +0.89`**（`+0.93`，`flip = 34.0%`，`keep_ad = 94.7%`；`B=128` 达 `+1.10`）。在 5,370 条规模化业务验证集上，扩量自然池冻结探针无需重训即在 3,622 条自然长文上取得 **`J = 1.178`**（`flip = 51.3%`，`keep_ad = 97.6%`），且在剔除全部历史重合后的 2,706 条严格纯未见样本上表现更高（`J = 1.210`，`flip = 53.5%`，`keep_ad = 97.6%`），验证无数据泄露虚高。完整分析见 [`docs/analysis/domain_finetuned_generalization.md`](docs/analysis/domain_finetuned_generalization.md)。
 
 ---
 
@@ -251,7 +255,7 @@ ContractNLI + Evidence Inference 原版测试正例（`n = 2,341`；人工权重
 - [`docs/data_and_licensing.md`](docs/data_and_licensing.md) — 外部数据来源、去重规则与分发范围
 - [`docs/analysis/controlled_ablation.md`](docs/analysis/controlled_ablation.md) — 严格受控 2×3 特征×监督 & 打分×解码消融
 - [`docs/analysis/cross_backbone_generalization.md`](docs/analysis/cross_backbone_generalization.md) — 跨模型泛化（表四）、纯因果诊断与原生 `locate-span` 对照（表五）
-- [`docs/analysis/domain_finetuned_generalization.md`](docs/analysis/domain_finetuned_generalization.md) — `Elephant1` 中文微调 FP8 案例（表六）与超长滑窗分析
+- [`docs/analysis/domain_finetuned_generalization.md`](docs/analysis/domain_finetuned_generalization.md) — `Elephant1-Ad` 中文广告微调 FP8 案例（表六）、规模化业务验证与超长滑窗分析
 - [`docs/analysis/equal_weight_and_steps.md`](docs/analysis/equal_weight_and_steps.md) 与 [`docs/analysis/negative_results_and_limits.md`](docs/analysis/negative_results_and_limits.md) — 训练轨迹、位置偏差、负结果与已知局限
 - [`examples/cross_backbone_adapters/`](examples/cross_backbone_adapters/) — `karpo-12B`、`StartLux-9B`、`pplx-4B` 的参考适配器实现
 

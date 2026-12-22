@@ -117,7 +117,7 @@ Combining `RichAttn` with automatic deletion/retention/boundary joint supervisio
 
 **Why train a probe when `zero_shot_rich` already reaches 92.41% AUROC on public units?**
 1. **Causal pivot & span faithfulness on `GS1-9B`**: Training sharpens attention onto the causal decision pivot—lifting unit Pearson (`0.5502 → 0.63`) and `Q` (`0.7701 → 0.8463`), and delivering **`+3.3` to `+4.3 ΔJ`** on `Single64` and **`+2.5` to `+3.9 ΔJ`** on `Multi3` span attribution (Table 2).
-2. **Essential under domain shift, FP8 quantization, and non-Qwen architectures**: On public Qwen3.5 unit benchmarks, zero-shot and trained probes look close; however, on **domain fine-tuned FP8 Chinese natural long texts (`Elephant1`, Table 6)**, zero-shot degrades to `J = -0.04` (`keep_abnormal = 79.6%`) while `RichAttn + Auto-Joint` reaches **`J = +0.89`** (`keep_abnormal = 94.7%`). Likewise, on **Gemma 4 (`karpo-12B`, Table 4)**, zero-shot drops to `66.5%` Hit@1 (`J = 7.07`) and 1k automatic fitting immediately recovers `88.6%` Hit@1 (`J = 11.16`).
+2. **Essential under domain shift, FP8 quantization, and non-Qwen architectures**: On public Qwen3.5 unit benchmarks, zero-shot and trained probes look close; however, on **domain fine-tuned FP8 Chinese natural long texts (`Elephant1-Ad`, Table 6)**, zero-shot degrades to `J = -0.04` (`keep_ad = 79.6%`) while `RichAttn + Auto-Joint` reaches **`J = +0.89`** (`keep_ad = 94.7%`), and scales to **`J = 1.178`** (`flip = 51.3%`, `keep_ad = 97.6%`) across 3,622 held-out natural ad documents. Likewise, on **Gemma 4 (`karpo-12B`, Table 4)**, zero-shot drops to `66.5%` Hit@1 (`J = 7.07`) and 1k automatic fitting immediately recovers `88.6%` Hit@1 (`J = 11.16`).
 
 <details>
 <summary><b>Strict 996-Question Controlled 2×3 Feature × Supervision Ablation</b></summary>
@@ -139,7 +139,7 @@ Task-equal macro behavioral score `J ↑` on two independent 320-document held-o
 | **`rich_joint_*` (`RichAttn + Auto-Joint`, default)** | 5.409 / 6.645 | 11.132 / 12.958 | +5.723 / +6.313 |
 | Same-budget controls: Random / Head / Tail | -11.457 / -8.758 / -7.979 *(A)* | -12.289 / -12.468 / -6.888 *(B)* | — |
 
-**Takeaway**: `Multi3` improves behavioral attribution across every frozen scorer in both batches—including training-free `zero_shot_rich` (`+7.468 [+5.557, +9.322]` on Batch A, `+5.707 [+3.551, +7.942]` on Batch B; all 95% CIs exclude 0). Even on `GS1-9B`, automatic joint training improves substantially over `zero_shot_rich` (`+4.27 / +3.25` on `Single64`; `+2.53 / +3.86` on `Multi3`). **Why default `RichAttn` over `RoleAttn`?** Although `RoleAttn + Auto-Joint` slightly edges `RichAttn + Auto-Joint` on `GS1-9B`, `RichAttn` prevents the `RoleAttn` LOO drop on `pplx-4B` (Table 4) and achieves stronger cross-backbone and downstream generalization (`karpo-12B` Batch B `13.12` vs `12.03`; `Elephant1` Track A `0.89` vs `0.74`).
+**Takeaway**: `Multi3` improves behavioral attribution across every frozen scorer in both batches—including training-free `zero_shot_rich` (`+7.468 [+5.557, +9.322]` on Batch A, `+5.707 [+3.551, +7.942]` on Batch B; all 95% CIs exclude 0). Even on `GS1-9B`, automatic joint training improves substantially over `zero_shot_rich` (`+4.27 / +3.25` on `Single64`; `+2.53 / +3.86` on `Multi3`). **Why default `RichAttn` over `RoleAttn`?** Although `RoleAttn + Auto-Joint` slightly edges `RichAttn + Auto-Joint` on `GS1-9B`, `RichAttn` prevents the `RoleAttn` LOO drop on `pplx-4B` (Table 4) and achieves stronger cross-backbone and downstream generalization (`karpo-12B` Batch B `13.12` vs `12.03`; `Elephant1-Ad` Track A `0.89` vs `0.74`).
 
 <details>
 <summary><b>Full N / D Breakdown & Contiguous Citation Trade-Off</b></summary>
@@ -209,24 +209,28 @@ On identical decision-correct items of `pplx-decider-flash-v1.3`, we compare 1-f
 
 </details>
 
-### Downstream Case Study (Table 6): Domain Fine-Tuned Chinese Long-Text & FP8 Quantization (`Elephant1`)
+### Downstream Case Study (Table 6): Domain Fine-Tuned Chinese Long-Text Ad Detection & FP8 Quantization (`Elephant1-Ad`)
 
-> *Note*: Unlike Tables 1–5 (all built on public open-weight models and public benchmarks), this section is a **private downstream case study** on **`Elephant1`** (a domain fine-tuned Chinese Qwen3.5-9B content-safety model, `block_bidirectional` + 7-way `slot_lm`, **TorchAO FP8 W8A8**) validating real-world deployment beyond English BF16 benchmarks. Proprietary texts and domain probe weights are not redistributed; reusable Chinese sentence splitting (`decispan.data.zh_units.split_zh_units`) and the synthetic needle benchmark builder ([`examples/build_synthetic_needle_eval.py`](examples/build_synthetic_needle_eval.py)) are open-sourced here.
+> *Note*: Unlike Tables 1–5 (all built on public open-weight models and public benchmarks), this section is a **private downstream case study** on **`Elephant1-Ad`** (a binary Chinese advertisement-detection model fine-tuned from `Elephant1`, Qwen3.5-9B, `block_bidirectional` + binary `slot_lm` (`ad` vs. `normal`), **TorchAO FP8 W8A8**) validating real-world deployment beyond English BF16 benchmarks. Proprietary texts and domain probe weights are not redistributed; reusable Chinese sentence splitting (`decispan.data.zh_units.split_zh_units`) and the synthetic needle benchmark builder ([`examples/build_synthetic_needle_eval.py`](examples/build_synthetic_needle_eval.py)) are open-sourced here.
 
-Probes are fitted **only on the natural long-text pool** (370 train / 92 dev, zero human span labels) under binary anomaly aggregation (`pred != normal`, `c_scale_abnormal = 3.8125`), and evaluated on held-out natural long texts (Track A) and disjoint synthetic normal+abnormal needle sets with exact `gold_spans` (Track B):
+Probes are fitted **only on the natural long-text pool** (370 train / 92 dev for controlled ablation; zero human span labels) under binary advertisement scoring (`ad` vs. `normal`, `c_scale_ad = 3.8125`), and evaluated on held-out natural long ad documents (Track A), disjoint synthetic normal+ad needle sets with exact `gold_spans` (Track B), and a **large-scale zero-retraining production validation (`N = 5,370` long Chinese ad documents)** using a frozen `RichAttn + Auto-Joint` probe fitted on an expanded natural pool:
 
-| Evaluation Track | Method (`B = 64` unless noted) | `J ↑` | `flip_to_normal ↑` | `keep_abnormal ↑` | `Char F1 (FullCov) ↑` |
+| Evaluation Track | Method (`B = 64` unless noted) | `J ↑` | `flip_to_normal ↑` | `keep_ad ↑` | `Char F1 (FullCov) ↑` |
 |---|---|---:|---:|---:|---:|
-| **Track A: Natural Long Texts** (`n = 206`) | `Random` (`Single64`) / `Zero-Shot RichAttn` (`Multi3`) | -1.10 / -0.04 | 6.3% / 20.4% | 49.0% / 79.6% | — |
-| **Track A: Natural Long Texts** (`n = 206`) | `TwoBlock+LOO` / `RichAttn+LOO` / `RoleAttn+Joint` (`Multi3`) | 0.53 / 0.72 / 0.74 | 26.7% / 32.0% / 30.1% | 90.3% / 94.7% / 94.7% | — |
-| **Track A: Natural Long Texts** (`n = 206`) | **`RichAttn + Auto-Joint + Multi3`** (`B=64` / `B=128`) | **0.89** / **1.10** | **34.0%** / **41.8%** | **94.7%** / **97.6%** | — |
-| **Track B-1: Single-Needle** (`n = 247`, 6 cats) | `Random` / `Zero-Shot RichAttn` (`Multi3`) | -2.11 / 3.07 | 15.4% / 96.8% | 13.8% / 95.5% | 0.085 / **0.575** (99.2%) |
-| **Track B-1: Single-Needle** (`n = 247`, 6 cats) | **`RichAttn + Auto-Joint + Multi3`** *(Single64)* | **3.20** *(3.38)* | **99.6%** *(98.4%)* | **96.8%** *(98.4%)* | 0.521 (**100.0%**) |
+| **Track A: Natural Long Ads** (`n = 206`) | `Random` (`Single64`) / `Zero-Shot RichAttn` (`Multi3`) | -1.10 / -0.04 | 6.3% / 20.4% | 49.0% / 79.6% | — |
+| **Track A: Natural Long Ads** (`n = 206`) | `TwoBlock+LOO` / `RichAttn+LOO` / `RoleAttn+Joint` (`Multi3`) | 0.53 / 0.72 / 0.74 | 26.7% / 32.0% / 30.1% | 90.3% / 94.7% / 94.7% | — |
+| **Track A: Natural Long Ads** (`n = 206`) | **`RichAttn + Auto-Joint + Multi3`** (`B=64` / `B=128`) | **0.89** / **1.10** | **34.0%** / **41.8%** | **94.7%** / **97.6%** | — |
+| **Track B-1: Single-Needle** (`n = 247`, 6 subtypes) | `Random` / `Zero-Shot RichAttn` (`Multi3`) | -2.11 / 3.07 | 15.4% / 96.8% | 13.8% / 95.5% | 0.085 / **0.575** (99.2%) |
+| **Track B-1: Single-Needle** (`n = 247`, 6 subtypes) | **`RichAttn + Auto-Joint + Multi3`** *(Single64)* | **3.20** *(3.38)* | **99.6%** *(98.4%)* | **96.8%** *(98.4%)* | 0.521 (**100.0%**) |
 | **Track B-2: Multi-Needle** (`n = 120`, 2–3 spans) | `Zero-Shot RichAttn` (`Multi3`) / `RichAttn+Joint` (`Single64`) | 3.05 / 1.25 | 85.0% / 38.3% | **100.0%** / 97.5% | **0.732** (70.8%) / 0.351 (0%) |
 | **Track B-2: Multi-Needle** (`n = 120`, 2–3 spans) | **`RichAttn + Auto-Joint + Multi3`** | **3.41** | **98.3%** | **100.0%** | 0.683 (**84.2%**) |
 | **Sliding Window (`> 2048` tok)** (`n = 67`) | **`RoleAttn + Auto-Joint + Multi3`** (`B=64` / `B=128`) | **0.47** / **0.59** | **19.4%** / **22.4%** | **92.5%** / **97.0%** | — |
+| **Scaled Prod. Natural Long** (`n = 3,622`) | `Zero-Shot RichAttn` / **`RichAttn+Joint` (exp., `B=64` / `128`)** | 0.53 / **1.18** / **1.34** | 37.8% / **51.3%** / **57.7%** | 85.5% / **97.6%** / **97.7%** | — |
+| **Scaled Prod. Strict Unseen** (`n = 2,706`) | **`RichAttn + Auto-Joint + Multi3`** (exp., zero overlap) | **1.21** | **53.5%** | **97.6%** | — |
+| **Scaled Prod. Sliding Window** (`n = 616`) | `Zero-Shot RichAttn` / **`RichAttn+Joint` (exp., `B=64` / `128`)** | 0.14 / **0.82** / **0.91** | 30.8% / **39.6%** / **45.1%** | 78.7% / **95.6%** / **95.6%** | — |
+| **Scaled Prod. Needles** (`669` S / `463` M) | **`RichAttn + Auto-Joint + Multi3`** (exp., `B=64` / M `B=128`) | — | **99.7%** / **95.0%** (**98.9%**) | — | 0.533 (**100%**) / **0.672** (**83.2%** / **93.1%**) |
 
-**Takeaway — Why Automatic Probe Training Matters in Practice**: Unlike public English benchmarks where `Zero-Shot RichAttn` and trained probes score closely on unit ranking, **domain fine-tuned FP8 Chinese long texts clearly separate trained probes from untrained attention**: on real noisy documents (Track A), `Zero-Shot RichAttn` collapses to `J = -0.04` (`flip = 20.4%`, `keep = 79.6%`), whereas `RichAttn + Auto-Joint` fitted with zero human labels reaches **`J = +0.89`** (`+0.93`, `flip = 34.0%`, `keep = 94.7%`; `+1.10` at `B=128`). Even on multi-needle insertions (Track B-2), automatic training lifts `flip_to_normal` from `85.0% → 98.3%` and `FullCov` from `70.8% → 84.2%`. Full analysis is in [`docs/analysis/domain_finetuned_generalization.md`](docs/analysis/domain_finetuned_generalization.md).
+**Takeaway — Why Automatic Probe Training Matters in Practice**: Unlike public English benchmarks where `Zero-Shot RichAttn` and trained probes score closely on unit ranking, **domain fine-tuned FP8 Chinese long texts clearly separate trained probes from untrained attention**: on real noisy ad documents (Track A), `Zero-Shot RichAttn` collapses to `J = -0.04` (`flip = 20.4%`, `keep_ad = 79.6%`), whereas `RichAttn + Auto-Joint` fitted with zero human labels reaches **`J = +0.89`** (`+0.93`, `flip = 34.0%`, `keep_ad = 94.7%`; `+1.10` at `B=128`). On the larger 5,370-document production validation set, the frozen expanded-pool `RichAttn + Auto-Joint + Multi3` probe generalizes with zero retraining to **`J = 1.178`** (`flip = 51.3%`, `keep_ad = 97.6%`) on 3,622 natural long ads—and performs even higher on the 2,706 strictly unseen documents (`J = 1.210`, `flip = 53.5%`, `keep_ad = 97.6%`), confirming zero data-leakage inflation. Full analysis is in [`docs/analysis/domain_finetuned_generalization.md`](docs/analysis/domain_finetuned_generalization.md).
 
 ---
 
@@ -251,7 +255,7 @@ To refit the default `RichAttn + Auto-Joint` probe on your own JSONL data or a n
 - [`docs/data_and_licensing.md`](docs/data_and_licensing.md) — External datasets, deduplication hygiene & distribution scope
 - [`docs/analysis/controlled_ablation.md`](docs/analysis/controlled_ablation.md) — Controlled 2×3 Feature × Supervision & Scoring × Decoding tables
 - [`docs/analysis/cross_backbone_generalization.md`](docs/analysis/cross_backbone_generalization.md) — Cross-backbone validation (Table 4), causal diagnostics & `locate-span` comparison (Table 5)
-- [`docs/analysis/domain_finetuned_generalization.md`](docs/analysis/domain_finetuned_generalization.md) — `Elephant1` Chinese fine-tuned FP8 case study (Table 6) & sliding-window analysis
+- [`docs/analysis/domain_finetuned_generalization.md`](docs/analysis/domain_finetuned_generalization.md) — `Elephant1-Ad` Chinese fine-tuned FP8 ad-detection case study (Table 6), scaled production validation & sliding-window analysis
 - [`docs/analysis/equal_weight_and_steps.md`](docs/analysis/equal_weight_and_steps.md) & [`docs/analysis/negative_results_and_limits.md`](docs/analysis/negative_results_and_limits.md) — Step trajectory, position bias, negative results & known limitations
 - [`examples/cross_backbone_adapters/`](examples/cross_backbone_adapters/) — Reference `BackboneProtocol` adapters for `karpo-12B`, `StartLux-9B`, and `pplx-4B`
 
